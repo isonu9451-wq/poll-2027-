@@ -12,7 +12,9 @@ import {
 import { TopBar, type AppRoute } from './components/TopBar';
 import { TopThreeLeaderboard } from './components/TopThreeLeaderboard';
 import { VoteModal } from './components/VoteModal';
+import { subscribePublicPoll } from './lib/pollFirestore';
 import {
+  DEFAULT_POLL_ID,
   type PollResponse,
   type RankedCandidate,
 } from './shared/pollLogic';
@@ -24,6 +26,7 @@ export default function App() {
   const [poll, setPoll] = useState<PollResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCounter, setRetryCounter] = useState(0);
 
   const [selectedCandidateSlug, setSelectedCandidateSlug] = useState<string | null>(
     () => {
@@ -58,42 +61,27 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const fetchPoll = useCallback(async () => {
-    try {
-      const res = await fetch('/api/poll');
-      if (!res.ok) {
-        throw new Error('Failed to load live poll data.');
-      }
-      const data = (await res.json()) as PollResponse;
-      setPoll(data);
-      setError(null);
-    } catch {
-      setError('Unable to load Uttar Pradesh 2027 poll standings. Please retry.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void fetchPoll();
-
-    // Real-time SSE updates without requiring reload
-    const eventSource = new EventSource('/api/poll/stream');
-    eventSource.addEventListener('poll', (event) => {
-      try {
-        const snapshot = JSON.parse((event as MessageEvent).data) as PollResponse;
+    setLoading(true);
+    const unsub = subscribePublicPoll(
+      DEFAULT_POLL_ID,
+      false,
+      (snapshot) => {
         setPoll(snapshot);
         setLoading(false);
         setError(null);
-      } catch {
-        // ignore malformed chunk
-      }
-    });
+      },
+      (errMessage) => {
+        setError(
+          errMessage ||
+            'Unable to load Uttar Pradesh 2027 poll standings. Please retry.',
+        );
+        setLoading(false);
+      },
+    );
 
-    return () => {
-      eventSource.close();
-    };
-  }, [fetchPoll]);
+    return unsub;
+  }, [retryCounter]);
 
   const activeProfileCandidate = useMemo(() => {
     if (!poll || !selectedCandidateSlug) return null;
@@ -139,10 +127,7 @@ export default function App() {
           <p className="text-sm text-[#A6A9AD]/75">{error}</p>
           <button
             type="button"
-            onClick={() => {
-              setLoading(true);
-              void fetchPoll();
-            }}
+            onClick={() => setRetryCounter((n) => n + 1)}
             className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold cursor-pointer"
           >
             Retry
@@ -180,7 +165,7 @@ export default function App() {
               </span>
               <span>
                 {poll.totalVotes.toLocaleString('en-IN')}{' '}
-                {poll.totalVotes === 1 ? 'Valid Vote' : 'Valid Votes'}
+                {poll.totalVotes === 1 ? 'Submitted Vote' : 'Submitted Votes'}
               </span>
             </span>
             <span aria-hidden="true" className="hidden sm:inline text-[#A6A9AD]/35">
@@ -212,8 +197,8 @@ export default function App() {
 
             {poll.totalVotes === 0 && (
               <p className="text-center text-xs font-mono text-[#A6A9AD]/60 pb-4">
-                No verified votes recorded yet — cast the first verified vote to
-                shape the live standings.
+                No votes recorded yet — submit the first vote to shape the live
+                standings.
               </p>
             )}
 
@@ -234,18 +219,18 @@ export default function App() {
           <p className="max-w-2xl">
             Independent public-opinion poll exclusively for Uttar Pradesh 2027,
             not an official Election Commission survey or party nomination list.
-            One verified mobile vote per person; shares are computed directly
-            from valid database votes.
+            One vote per submitted 10-digit Indian mobile number per poll;
+            public totals reflect aggregated counts only.
           </p>
           <a
-            href="/about"
+            href="/privacy"
             onClick={(e) => {
               e.preventDefault();
-              navigate('/about');
+              navigate('/privacy');
             }}
             className="underline underline-offset-4 text-[#A6A9AD]/85 hover:text-[#A6A9AD] whitespace-nowrap shrink-0"
           >
-            How votes are verified
+            How mobile numbers are handled
           </a>
         </section>
       </div>
@@ -352,8 +337,8 @@ export default function App() {
 
       <VoteModal
         candidate={voteCandidate}
+        pollId={poll?.settings.pollId ?? DEFAULT_POLL_ID}
         onClose={() => setVoteCandidate(null)}
-        onVoteSuccess={(updatedPoll) => setPoll(updatedPoll)}
       />
 
       <ShareModal

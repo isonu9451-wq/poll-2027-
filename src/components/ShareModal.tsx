@@ -43,7 +43,7 @@ export function ShareModal({
 
   const shareText = focusedCandidate
     ? `Uttar Pradesh 2027 – Public Choice ("Who Should Lead Uttar Pradesh?")\n${focusedCandidate.name} (${focusedCandidate.party}) is currently Ranked #${focusedCandidate.rank} with ${focusedCandidate.percentage.toFixed(1)}% (${focusedCandidate.votes} votes).\n\nVote and see live standings: ${origin}/candidate/${focusedCandidate.slug}`
-    : `WHO SHOULD LEAD UTTAR PRADESH? – Uttar Pradesh 2027 Public Choice\nTotal Verified Votes: ${totalVotes.toLocaleString('en-IN')}\n\nCurrent Top 3:\n${summaryLines}\n\nCast your vote: ${origin}`;
+    : `WHO SHOULD LEAD UTTAR PRADESH? – Uttar Pradesh 2027 Public Choice\nTotal Submitted Votes: ${totalVotes.toLocaleString('en-IN')}\n\nCurrent Top 3:\n${summaryLines}\n\nCast your vote: ${origin}`;
 
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 

@@ -1,13 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getHmacPepper } from './db.ts';
 
 const EPHEMERAL_SIGNING_KEY =
   process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 function getActiveSecret(): string {
-  return process.env.SESSION_SECRET || getHmacPepper() || EPHEMERAL_SIGNING_KEY;
+  return process.env.SESSION_SECRET || EPHEMERAL_SIGNING_KEY;
 }
 
 export function hashSensitiveValue(value: string): string {

@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { submitContactMessage, VoteUserError } from '../lib/pollFirestore';
 import type { RankedCandidate } from '../shared/pollLogic';
 
 export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
@@ -21,9 +22,9 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
         <p>
           <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong> is an
           independent public-opinion platform built exclusively for residents and
-          observers of Uttar Pradesh politics. Visitors can explore verified
-          biographical profiles of prominent political figures, cast one
-          verified public-choice vote, and inspect real-time standings.
+          observers of Uttar Pradesh politics. Visitors can explore biographical
+          profiles of prominent political figures, submit one vote per 10-digit
+          Indian mobile number, and view real-time standings.
         </p>
         <p>
           Inclusion on this platform reflects public-interest discussion ahead of
@@ -35,16 +36,16 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
 
       <section className="space-y-4 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed max-w-prose">
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
-          Poll Transparency & Anti-Duplicate Safeguards
+          Poll Transparency &amp; One-Vote-Per-Number Safeguards
         </h2>
         <ul className="space-y-3 border-t border-[#A6A9AD]/15 pt-4">
           <li className="flex items-start gap-3">
             <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">01</span>
             <span>
               <strong>Exact Percentage Formula:</strong> Every percentage is
-              calculated directly from valid database vote records using{' '}
+              calculated directly from aggregated candidate tallies using{' '}
               <code className="font-mono text-xs">
-                (Candidate Valid Votes / Total Valid Votes) × 100
+                (Candidate Votes / Total Submitted Votes) × 100
               </code>
               .
             </span>
@@ -52,18 +53,21 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
           <li className="flex items-start gap-3">
             <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">02</span>
             <span>
-              <strong>Server-Side One-Vote Enforcement:</strong> Mobile numbers
-              are normalized and cryptographically hashed on the server with a
-              database uniqueness constraint, blocking repeat submissions from the
-              same number across browsers or devices.
+              <strong>Atomic One-Vote-Per-Number Enforcement:</strong> Submitted
+              10-digit Indian mobile numbers are normalized and enforced at the
+              database level via atomic Firebase Firestore transactions and
+              security rules so only one vote is permitted per mobile number per
+              poll.
             </span>
           </li>
           <li className="flex items-start gap-3">
             <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">03</span>
             <span>
-              <strong>Automated Abuse Controls:</strong> Every vote request
-              passes a signed human challenge, hidden honeypot check, per-IP
-              sliding rate limits, and 6-digit OTP verification with attempt caps.
+              <strong>Unverified Mobile Ownership Notice:</strong> Because this
+              poll does not require OTP, login, or registration, recorded
+              entries represent submitted mobile numbers and votes rather than
+              verified voter identities. Individual phone numbers are protected
+              from public view and visible only to authorized administrators.
             </span>
           </li>
         </ul>
@@ -114,23 +118,18 @@ export function ContactPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, subject, message }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setError(data.error || 'Could not submit your message.');
-        return;
-      }
+      await submitContactMessage({ name, email, subject, message });
       setSubmitted(true);
       setName('');
       setEmail('');
       setSubject('');
       setMessage('');
-    } catch {
-      setError('Network error while sending message.');
+    } catch (err) {
+      if (err instanceof VoteUserError) {
+        setError(err.message);
+      } else {
+        setError('Could not submit your message. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -268,7 +267,7 @@ export function PrivacyPolicyPage() {
     <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed">
       <header className="pb-6 border-b border-[#A6A9AD]/15">
         <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
-          Data Protection & Hashing
+          Phone Number Collection &amp; Data Protection
         </div>
         <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#A6A9AD]">
           Privacy Policy
@@ -277,34 +276,55 @@ export function PrivacyPolicyPage() {
 
       <div className="space-y-4 max-w-prose">
         <p>
-          We respect participant privacy and collect only the minimum technical
-          signals required to run an accurate, duplicate-resistant public-opinion
-          poll for Uttar Pradesh.
+          We respect participant privacy and disclose clearly how submitted
+          10-digit Indian mobile numbers and vote selections are collected,
+          stored, and restricted on this Uttar Pradesh 2027 public-opinion poll.
         </p>
+
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          1. Mobile Verification & Non-Storage of Raw Numbers
+          1. Collection &amp; Storage of Submitted Mobile Numbers
         </h2>
         <p>
-          When you enter a mobile number to verify your vote, the server
-          normalizes the number and immediately converts it into a keyed
-          cryptographic digest (HMAC-SHA256). Raw mobile numbers are not
-          permanently retained in the public voting ledger and are never sold,
-          rented, or shared for political campaigning.
+          When you submit a vote, the platform asks only for your 10-digit
+          Indian mobile number. After normalizing the number, we store the
+          submitted mobile number together with your selected candidate ID,
+          selected candidate name, poll ID, and vote submission timestamp inside
+          a protected Firebase Firestore record.
         </p>
+
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          2. Abuse-Prevention Logs
+          2. How Phone Numbers Are Used
         </h2>
         <p>
-          Network IP addresses and browser headers are hashed strictly for
-          sliding-window rate limiting and suspicious-activity auditing by poll
-          administrators.
+          Submitted mobile numbers are used strictly to enforce a limit of one
+          vote per normalized mobile number per poll and to allow authorized
+          poll administrators to audit submitted mobile numbers alongside their
+          selected candidates. Because OTP, SMS, and account registration are not
+          used, stored entries represent submitted mobile numbers and votes
+          rather than verified voter identities. Submitted numbers are never
+          sold, rented, or used for political campaigning or commercial
+          messaging.
         </p>
+
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          3. Contact Form Submissions
+          3. Public Privacy &amp; Administrator-Only Access
         </h2>
         <p>
-          Information submitted through the Contact Us form is stored solely to
-          review editorial corrections or technical inquiries.
+          Firebase Firestore security rules prevent public website visitors and
+          other participants from reading individual phone numbers or individual
+          voting records. Public visitors see only aggregated candidate vote
+          counts and percentages. Access to individual submitted mobile numbers
+          and voting records is restricted solely to authenticated, authorized
+          poll administrators.
+        </p>
+
+        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
+          4. Contact Form Submissions
+        </h2>
+        <p>
+          Information submitted through the Contact Us form is stored in
+          administrator-protected Firestore records solely to review editorial
+          corrections or technical inquiries.
         </p>
       </div>
     </article>
@@ -325,7 +345,9 @@ export function TermsPage() {
 
       <div className="space-y-4 max-w-prose">
         <p>
-          By accessing or participating in <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong>, you agree to the following platform rules:
+          By accessing or participating in{' '}
+          <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong>,
+          you agree to the following platform rules:
         </p>
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
           1. Independent Public-Opinion Poll Only
@@ -336,12 +358,12 @@ export function TermsPage() {
           statutory voter rolls, or certified party nominations.
         </p>
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          2. Fair Participation & Prohibition of Automation
+          2. Fair Participation &amp; One Vote Per Mobile Number
         </h2>
         <p>
-          Participants may cast only one verified vote. Using automated bots,
-          scripts, virtual numbers, or coordinated manipulation to bypass rate
-          limits is strictly prohibited and may result in blocked requests.
+          Participants may submit only one vote per 10-digit Indian mobile
+          number per poll. Using automated bots, scripts, or fabricated batches
+          of numbers to manipulate standings is strictly prohibited.
         </p>
         <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
           3. Editorial Accuracy

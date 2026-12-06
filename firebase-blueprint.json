@@ -1,0 +1,333 @@
+{
+  "entities": {
+    "Poll": {
+      "title": "Poll",
+      "description": "Public opinion poll configuration and open/closed status for Uttar Pradesh 2027.",
+      "type": "object",
+      "properties": {
+        "pollId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "isOpen": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["pollId", "title", "subtitle", "isOpen", "updatedAt"]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Public candidate profile and leadership record displayed in the poll.",
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "numericId": {
+          "type": "integer"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "party": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "partyShort": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "photoAttribution": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "shortBio": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "politicalBackground": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "previousPositions": {
+          "type": "array"
+        },
+        "achievements": {
+          "type": "array"
+        },
+        "constituency": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "displayOrder": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "candidateId",
+        "numericId",
+        "slug",
+        "name",
+        "party",
+        "partyShort",
+        "photoUrl",
+        "photoAttribution",
+        "shortBio",
+        "politicalBackground",
+        "previousPositions",
+        "achievements",
+        "constituency",
+        "isActive",
+        "displayOrder",
+        "updatedAt"
+      ]
+    },
+    "CandidateTally": {
+      "title": "CandidateTally",
+      "description": "Public aggregated vote counter per candidate with no individual voter information.",
+      "type": "object",
+      "properties": {
+        "pollId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "votes": {
+          "type": "integer"
+        },
+        "lastBallotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["pollId", "candidateId", "votes", "lastBallotId", "updatedAt"]
+    },
+    "VoteRecord": {
+      "title": "VoteRecord",
+      "description": "Protected individual submitted vote storing normalized 10-digit Indian mobile number, candidate selection, poll ID, and timestamp. Readable only by authorized administrators.",
+      "type": "object",
+      "properties": {
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[6-9][0-9]{9}$"
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "candidateName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "pollId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ballotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "mobileNumber",
+        "candidateId",
+        "candidateName",
+        "pollId",
+        "ballotId",
+        "submittedAt"
+      ]
+    },
+    "BallotLock": {
+      "title": "BallotLock",
+      "description": "Write-only atomic ballot lock binding a single tally increment to a unique VoteRecord creation.",
+      "type": "object",
+      "properties": {
+        "ballotId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "pollId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[6-9][0-9]{9}$"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ballotId", "pollId", "candidateId", "mobileNumber", "submittedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor correction or inquiry submission readable only by authorized administrators.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "message": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/polls/{pollId}": {
+      "schema": { "$ref": "#/entities/Poll" },
+      "description": "Public poll configuration documents."
+    },
+    "/polls/{pollId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Public candidate profiles for each poll."
+    },
+    "/polls/{pollId}/tallies/{candidateId}": {
+      "schema": { "$ref": "#/entities/CandidateTally" },
+      "description": "Public aggregated candidate vote counts with zero PII."
+    },
+    "/polls/{pollId}/votes/{mobileNumber}": {
+      "schema": { "$ref": "#/entities/VoteRecord" },
+      "description": "Protected submitted vote records keyed by normalized 10-digit Indian mobile number, readable only by administrators."
+    },
+    "/polls/{pollId}/ballots/{ballotId}": {
+      "schema": { "$ref": "#/entities/BallotLock" },
+      "description": "Write-only atomic lock documents binding tally increments to unique votes."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form messages readable only by administrators."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin role records."
+    }
+  }
+}

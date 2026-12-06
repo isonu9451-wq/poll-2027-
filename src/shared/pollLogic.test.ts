@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildVoteSubmissionPayload,
   calculateCandidateRankings,
   filterCandidates,
   isValidImageUrlOrPath,
@@ -106,4 +107,28 @@ test('isValidImageUrlOrPath permits local candidate/upload paths and https URLs,
   assert.equal(isValidImageUrlOrPath('/candidates/../secret.txt'), false);
   assert.equal(isValidImageUrlOrPath('javascript:alert(1)'), false);
   assert.equal(isValidImageUrlOrPath('data:text/html,<script>'), false);
+});
+
+test('buildVoteSubmissionPayload normalizes mobile and enforces valid candidate and poll IDs', () => {
+  assert.deepEqual(
+    buildVoteSubmissionPayload({
+      mobileInput: '09876543210',
+      candidateId: 2,
+      candidateName: 'Akhilesh Yadav',
+    }),
+    {
+      mobileNumber: '9876543210',
+      candidateId: '2',
+      candidateName: 'Akhilesh Yadav',
+      pollId: 'up-2027',
+    },
+  );
+  assert.equal(
+    buildVoteSubmissionPayload({
+      mobileInput: '12345',
+      candidateId: 2,
+      candidateName: 'Akhilesh Yadav',
+    }),
+    null,
+  );
 });

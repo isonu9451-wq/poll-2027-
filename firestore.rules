@@ -1,0 +1,268 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives & Role Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBallotId(id) {
+      return id is string && id.size() >= 16 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIndianMobile(mobile) {
+      return mobile is string && mobile.size() == 10 && mobile.matches('^[6-9][0-9]{9}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'isonu9451@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Domain Relationship & Poll State Helpers
+    function isPollOpen(pollId) {
+      return (pollId == 'up-2027' && !exists(/databases/$(database)/documents/polls/$(pollId))) ||
+             (exists(/databases/$(database)/documents/polls/$(pollId)) &&
+              get(/databases/$(database)/documents/polls/$(pollId)).data.isOpen == true);
+    }
+
+    function isSeededCandidate(cid, cname) {
+      return (cid == '1' && cname == 'Yogi Adityanath') ||
+             (cid == '2' && cname == 'Akhilesh Yadav') ||
+             (cid == '3' && cname == 'Mayawati') ||
+             (cid == '4' && cname == 'Priyanka Gandhi Vadra') ||
+             (cid == '5' && cname == 'Chandrashekhar Azad') ||
+             (cid == '6' && cname == 'Keshav Prasad Maurya') ||
+             (cid == '7' && cname == 'Brajesh Pathak') ||
+             (cid == '8' && cname == 'Aradhana Mishra');
+    }
+
+    function isValidActiveCandidate(pollId, cid, cname) {
+      return (exists(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)) &&
+              get(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)).data.isActive == true &&
+              get(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)).data.name == cname) ||
+             (!exists(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)) &&
+              pollId == 'up-2027' &&
+              isSeededCandidate(cid, cname));
+    }
+
+    // 4. Schema Validation Blueprints (Anti-Update-Gap & Strict Sizes)
+    function isValidPoll(data, pollId) {
+      return data.keys().hasAll(['pollId', 'title', 'subtitle', 'isOpen', 'updatedAt']) &&
+             data.keys().hasOnly(['pollId', 'title', 'subtitle', 'isOpen', 'updatedAt']) &&
+             isValidId(data.pollId) &&
+             data.pollId == pollId &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.subtitle is string && data.subtitle.size() >= 3 && data.subtitle.size() <= 180 &&
+             data.isOpen is bool &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidCandidate(data, cid) {
+      return data.keys().hasAll([
+               'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
+               'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
+               'previousPositions', 'achievements', 'constituency', 'isActive',
+               'displayOrder', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
+               'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
+               'previousPositions', 'achievements', 'constituency', 'isActive',
+               'displayOrder', 'updatedAt'
+             ]) &&
+             isValidId(data.candidateId) &&
+             data.candidateId == cid &&
+             data.numericId is int && data.numericId >= 1 && data.numericId <= 1000000 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9-]+$') &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.party is string && data.party.size() >= 2 && data.party.size() <= 140 &&
+             data.partyShort is string && data.partyShort.size() >= 1 && data.partyShort.size() <= 24 &&
+             data.photoUrl is string && data.photoUrl.size() >= 3 && data.photoUrl.size() <= 500 &&
+             data.photoAttribution is string && data.photoAttribution.size() <= 240 &&
+             data.shortBio is string && data.shortBio.size() >= 5 && data.shortBio.size() <= 600 &&
+             data.politicalBackground is string && data.politicalBackground.size() >= 5 && data.politicalBackground.size() <= 1500 &&
+             data.previousPositions is list && data.previousPositions.size() <= 20 &&
+             (data.previousPositions.size() == 0 || (data.previousPositions[0] is string && data.previousPositions[0].size() <= 240)) &&
+             data.achievements is list && data.achievements.size() <= 20 &&
+             (data.achievements.size() == 0 || (data.achievements[0] is string && data.achievements[0].size() <= 240)) &&
+             data.constituency is string && data.constituency.size() >= 1 && data.constituency.size() <= 120 &&
+             data.isActive is bool &&
+             data.displayOrder is int && data.displayOrder >= 1 && data.displayOrder <= 10000 &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidTally(data, pollId, cid) {
+      return data.keys().hasAll(['pollId', 'candidateId', 'votes', 'lastBallotId', 'updatedAt']) &&
+             data.keys().hasOnly(['pollId', 'candidateId', 'votes', 'lastBallotId', 'updatedAt']) &&
+             isValidId(data.pollId) && data.pollId == pollId &&
+             isValidId(data.candidateId) && data.candidateId == cid &&
+             data.votes is int && data.votes >= 0 && data.votes <= 100000000 &&
+             isValidBallotId(data.lastBallotId) &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidVote(data, pollId, mobile) {
+      return data.keys().hasAll(['mobileNumber', 'candidateId', 'candidateName', 'pollId', 'ballotId', 'submittedAt']) &&
+             data.keys().hasOnly(['mobileNumber', 'candidateId', 'candidateName', 'pollId', 'ballotId', 'submittedAt']) &&
+             isValidIndianMobile(mobile) &&
+             isValidIndianMobile(data.mobileNumber) &&
+             data.mobileNumber == mobile &&
+             isValidId(data.candidateId) &&
+             data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 120 &&
+             isValidId(data.pollId) && data.pollId == pollId &&
+             isValidBallotId(data.ballotId) &&
+             data.submittedAt == request.time;
+    }
+
+    function isValidBallot(data, pollId, ballotId) {
+      return data.keys().hasAll(['ballotId', 'pollId', 'candidateId', 'mobileNumber', 'submittedAt']) &&
+             data.keys().hasOnly(['ballotId', 'pollId', 'candidateId', 'mobileNumber', 'submittedAt']) &&
+             isValidBallotId(ballotId) &&
+             isValidBallotId(data.ballotId) &&
+             data.ballotId == ballotId &&
+             isValidId(data.pollId) && data.pollId == pollId &&
+             isValidId(data.candidateId) &&
+             isValidIndianMobile(data.mobileNumber) &&
+             data.submittedAt == request.time;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
+             data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 180 &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 3000 &&
+             data.createdAt == request.time;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+             isValidId(adminId) &&
+             data.uid is string && data.uid == adminId &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+             data.createdAt == request.time;
+    }
+
+    // 5. Public Poll Configuration (Zero PII)
+    match /polls/{pollId} {
+      allow get: if isValidId(pollId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(pollId) && isValidPoll(incoming(), pollId);
+      allow update: if isValidPoll(incoming(), pollId) && isAdmin() && isValidId(pollId) && incoming().pollId == existing().pollId;
+      allow delete: if isAdmin() && isValidId(pollId);
+
+      // 6. Public Candidate Profiles (Zero PII)
+      match /candidates/{candidateId} {
+        allow get: if isValidId(pollId) && isValidId(candidateId);
+        allow list: if true;
+        allow create: if isAdmin() && isValidId(pollId) && isValidId(candidateId) && isValidCandidate(incoming(), candidateId);
+        allow update: if isValidCandidate(incoming(), candidateId) && isAdmin() && isValidId(pollId) && isValidId(candidateId) && incoming().candidateId == existing().candidateId;
+        allow delete: if isAdmin() && isValidId(pollId) && isValidId(candidateId);
+      }
+
+      // 7. Public Aggregated Candidate Tallies (Zero PII; Atomic Ballot-Locked Increment)
+      match /tallies/{candidateId} {
+        allow get: if isValidId(pollId) && isValidId(candidateId);
+        allow list: if true;
+        allow create: if isValidId(pollId) && isValidId(candidateId) && isValidTally(incoming(), pollId, candidateId) && (
+          isAdmin() || (
+            incoming().votes == 1 &&
+            !exists(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
+            existsAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
+            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.candidateId == candidateId &&
+            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.pollId == pollId
+          )
+        );
+        allow update: if isValidTally(incoming(), pollId, candidateId) && isValidId(pollId) && isValidId(candidateId) && (
+          isAdmin() || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'lastBallotId', 'updatedAt']) &&
+            incoming().votes == existing().votes + 1 &&
+            !exists(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
+            existsAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
+            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.candidateId == candidateId &&
+            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.pollId == pollId
+          )
+        );
+        allow delete: if isAdmin() && isValidId(pollId) && isValidId(candidateId);
+      }
+
+      // 8. Protected Individual Vote Records (Mobile Number Stored Only for Admin Review)
+      // Document ID is normalized 10-digit Indian mobile number to guarantee 1 vote per mobile per poll atomically.
+      match /votes/{mobileNumber} {
+        allow get: if isAdmin() && isValidId(pollId) && isValidIndianMobile(mobileNumber);
+        allow list: if isAdmin();
+        allow create: if isValidId(pollId) &&
+                      isValidVote(incoming(), pollId, mobileNumber) &&
+                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(mobileNumber)) &&
+                      isPollOpen(pollId) &&
+                      isValidActiveCandidate(pollId, incoming().candidateId, incoming().candidateName) &&
+                      getAfter(/databases/$(database)/documents/polls/$(pollId)/tallies/$(incoming().candidateId)).data.lastBallotId == incoming().ballotId;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // 9. Write-Only Atomic Ballot Lock (No Client Reads Permitted)
+      match /ballots/{ballotId} {
+        allow get: if false;
+        allow list: if false;
+        allow create: if isValidId(pollId) &&
+                      isValidBallot(incoming(), pollId, ballotId) &&
+                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)) &&
+                      existsAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)) &&
+                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)).data.ballotId == ballotId &&
+                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)).data.candidateId == incoming().candidateId;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // 10. Contact Us Submissions (Create Public, Read Admin Only)
+    match /contact_messages/{messageId} {
+      allow get: if isAdmin() && isValidId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming());
+      allow update: if isValidContactMessage(incoming()) && isAdmin() && isValidId(messageId);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // 11. Authorized Admins Allowlist
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() && isValidId(adminId) && isValidAdminUser(incoming(), adminId);
+      allow update: if isValidAdminUser(incoming(), adminId) && isBootstrappedAdmin() && isValidId(adminId) && incoming().uid == existing().uid;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+  }
+}

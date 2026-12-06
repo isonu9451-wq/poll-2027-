@@ -1,48 +1,41 @@
 import {
   Check,
+  Download,
   Edit3,
   Eye,
   EyeOff,
   Lock,
   LogOut,
   Plus,
-  ShieldAlert,
+  RefreshCw,
   Upload,
 } from 'lucide-react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { PollResponse, RankedCandidate } from '../shared/pollLogic';
+import { auth, googleProvider } from '../lib/firebase';
+import {
+  fetchAdminContactMessages,
+  fetchAdminVotes,
+  saveCandidateInFirestore,
+  savePollSettingsInFirestore,
+  seedPollAndCandidatesInFirestore,
+  subscribePublicPoll,
+  toggleCandidateInFirestore,
+  verifyAdminAccess,
+  VoteUserError,
+  type ContactMessageRecord,
+  type SubmittedVoteRecord,
+} from '../lib/pollFirestore';
+import { DEFAULT_POLL_ID, type PollResponse, type RankedCandidate } from '../shared/pollLogic';
 import { CandidateAvatar } from './CandidateAvatar';
 
-interface SecurityEventRow {
-  id: number;
-  event_type: string;
-  ip_hash: string;
-  details: string;
-  created_at: string;
-}
-
-interface ContactMessageRow {
-  id: number;
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  created_at: string;
-}
-
-interface AdminOverview {
-  poll: PollResponse;
-  securityEvents: SecurityEventRow[];
-  contactMessages: ContactMessageRow[];
-  votesLast24h: number;
-}
-
 interface AdminDashboardProps {
-  onPollChanged: (poll: PollResponse) => void;
+  onPollChanged?: (poll: PollResponse) => void;
 }
 
 interface CandidateFormState {
-  id?: number;
+  candidateId?: string;
+  numericId: number;
   name: string;
   party: string;
   partyShort: string;
@@ -58,6 +51,7 @@ interface CandidateFormState {
 }
 
 const EMPTY_FORM: CandidateFormState = {
+  numericId: 9,
   name: '',
   party: '',
   partyShort: '',
@@ -73,139 +67,152 @@ const EMPTY_FORM: CandidateFormState = {
 };
 
 export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
-  const [statusLoading, setStatusLoading] = useState(true);
-  const [initialized, setInitialized] = useState(true);
-  const [envPasscodeActive, setEnvPasscodeActive] = useState(false);
-
-  const [token, setToken] = useState<string | null>(null);
-  const [adminEmail, setAdminEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
-  const [overview, setOverview] = useState<AdminOverview | null>(null);
-  const [loadingOverview, setLoadingOverview] = useState(false);
-  const [activeTab, setActiveTab] = useState<'candidates' | 'settings' | 'security'>('candidates');
+  const [poll, setPoll] = useState<PollResponse | null>(null);
+  const [votes, setVotes] = useState<SubmittedVoteRecord[]>([]);
+  const [contactMessages, setContactMessages] = useState<ContactMessageRecord[]>([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [activeTab, setActiveTab] = useState<
+    'votes' | 'candidates' | 'settings' | 'inbox'
+  >('votes');
   const [actionBanner, setActionBanner] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Candidate editor state
   const [editorOpen, setEditorOpen] = useState(false);
   const [formState, setFormState] = useState<CandidateFormState>(EMPTY_FORM);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingCandidate, setSavingCandidate] = useState(false);
 
-  // Poll settings state
   const [settingsTitle, setSettingsTitle] = useState('');
   const [settingsSubtitle, setSettingsSubtitle] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(true);
-  const [settingsMaxIp, setSettingsMaxIp] = useState(10);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
-  const loadStatus = useCallback(async () => {
-    setStatusLoading(true);
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!nextUser) {
+        setIsAuthorized(null);
+        setVotes([]);
+        setContactMessages([]);
+      }
+    });
+    return unsub;
+  }, []);
+
+  const loadAdminRecords = useCallback(async () => {
+    setLoadingData(true);
+    setActionError(null);
     try {
-      const res = await fetch('/api/admin/status');
-      const data = (await res.json()) as {
-        initialized: boolean;
-        envPasscodeActive: boolean;
-      };
-      setInitialized(data.initialized);
-      setEnvPasscodeActive(data.envPasscodeActive);
-    } catch {
-      setAuthError('Unable to check admin status.');
+      const allowed = await verifyAdminAccess(DEFAULT_POLL_ID);
+      setIsAuthorized(allowed);
+      if (!allowed) {
+        setVotes([]);
+        setContactMessages([]);
+        return;
+      }
+      const [voteRows, messageRows] = await Promise.all([
+        fetchAdminVotes(DEFAULT_POLL_ID, 200),
+        fetchAdminContactMessages(50),
+      ]);
+      setVotes(voteRows);
+      setContactMessages(messageRows);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load administrator records from Firestore.',
+      );
     } finally {
-      setStatusLoading(false);
+      setLoadingData(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
+    if (!authReady || !user) return;
+    void loadAdminRecords();
+  }, [authReady, user, loadAdminRecords]);
 
-  const fetchOverview = useCallback(
-    async (authToken: string) => {
-      setLoadingOverview(true);
-      setActionError(null);
-      try {
-        const res = await fetch('/api/admin/overview', {
-          headers: { Authorization: `Bearer ${authToken}` },
-        });
-        if (res.status === 401) {
-          setToken(null);
-          setOverview(null);
-          setAuthError('Admin session expired. Please sign in again.');
-          return;
-        }
-        const data = (await res.json()) as AdminOverview;
-        setOverview(data);
-        setSettingsTitle(data.poll.settings.title);
-        setSettingsSubtitle(data.poll.settings.subtitle);
-        setSettingsOpen(data.poll.settings.isOpen);
-        setSettingsMaxIp(data.poll.settings.maxVotesPerIpHour);
-      } catch {
-        setActionError('Could not load admin dashboard overview.');
-      } finally {
-        setLoadingOverview(false);
-      }
-    },
-    [],
-  );
+  useEffect(() => {
+    if (!authReady || !user || isAuthorized !== true) return;
+    const unsub = subscribePublicPoll(
+      DEFAULT_POLL_ID,
+      true,
+      (snapshot) => {
+        setPoll(snapshot);
+        setSettingsTitle(snapshot.settings.title);
+        setSettingsSubtitle(snapshot.settings.subtitle);
+        setSettingsOpen(snapshot.settings.isOpen);
+        onPollChanged?.(snapshot);
+      },
+      (msg) => setActionError(msg),
+    );
+    return unsub;
+  }, [authReady, user, isAuthorized, onPollChanged]);
 
-  const syncPublicPoll = async () => {
+  const handleGoogleSignIn = async () => {
+    setAuthError(null);
+    setSigningIn(true);
     try {
-      const res = await fetch('/api/poll');
-      if (res.ok) {
-        const publicData = (await res.json()) as PollResponse;
-        onPollChanged(publicData);
-      }
-    } catch {
-      // ignore background sync failure
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in was cancelled or failed.',
+      );
+    } finally {
+      setSigningIn(false);
     }
   };
 
-  const handleAuthSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-    setAuthSubmitting(true);
+  const handleSignOut = async () => {
+    setActionError(null);
+    setActionBanner(null);
+    await signOut(auth);
+  };
 
-    const endpoint = initialized ? '/api/admin/login' : '/api/admin/setup';
+  const handleSeedPoll = async () => {
+    setSeeding(true);
+    setActionError(null);
+    setActionBanner(null);
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: adminEmail, password }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        token?: string;
-        email?: string;
-      };
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Authentication failed.');
-        return;
-      }
-      setToken(data.token);
-      setAdminEmail(data.email || adminEmail);
-      setPassword('');
-      setInitialized(true);
-      await fetchOverview(data.token);
-    } catch {
-      setAuthError('Network error during authentication.');
+      await seedPollAndCandidatesInFirestore(DEFAULT_POLL_ID);
+      setActionBanner('UP 2027 poll settings and 8 candidates saved to Firestore.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to seed Firestore poll data.',
+      );
     } finally {
-      setAuthSubmitting(false);
+      setSeeding(false);
     }
   };
 
   const openNewCandidateEditor = () => {
-    setFormState(EMPTY_FORM);
+    const maxNumericId = (poll?.candidates ?? []).reduce(
+      (max, c) => Math.max(max, c.id),
+      0,
+    );
+    setFormState({
+      ...EMPTY_FORM,
+      numericId: maxNumericId + 1,
+      displayOrder: (poll?.candidates.length ?? 8) + 1,
+    });
     setEditorOpen(true);
     setActionError(null);
   };
 
   const openEditCandidateEditor = (c: RankedCandidate) => {
     setFormState({
-      id: c.id,
+      candidateId: c.docId || String(c.id),
+      numericId: c.id,
       name: c.name,
       party: c.party,
       partyShort: c.partyShort,
@@ -225,18 +232,19 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !token) return;
+    if (!file || !user) return;
     setUploadingPhoto(true);
     setActionError(null);
 
     const reader = new FileReader();
     reader.onload = async () => {
       try {
+        const idToken = await user.getIdToken();
         const res = await fetch('/api/admin/upload', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({ dataUrl: reader.result }),
         });
@@ -261,216 +269,182 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
 
   const handleSaveCandidate = async (e: FormEvent) => {
     e.preventDefault();
-    if (!token) return;
     setSavingCandidate(true);
     setActionError(null);
     setActionBanner(null);
 
-    const payload = {
-      name: formState.name,
-      party: formState.party,
-      partyShort: formState.partyShort,
-      constituency: formState.constituency,
-      photoUrl: formState.photoUrl,
-      photoAttribution: formState.photoAttribution,
-      shortBio: formState.shortBio,
-      politicalBackground: formState.politicalBackground,
-      previousPositions: formState.previousPositionsText
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      achievements: formState.achievementsText
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean),
-      displayOrder: Number(formState.displayOrder) || 50,
-      isActive: formState.isActive,
-    };
-
     try {
-      const url = formState.id
-        ? `/api/admin/candidates/${formState.id}`
-        : '/api/admin/candidates';
-      const method = formState.id ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
+      await saveCandidateInFirestore(DEFAULT_POLL_ID, {
+        candidateId: formState.candidateId,
+        numericId: formState.numericId,
+        name: formState.name,
+        party: formState.party,
+        partyShort: formState.partyShort,
+        constituency: formState.constituency,
+        photoUrl: formState.photoUrl,
+        photoAttribution: formState.photoAttribution,
+        shortBio: formState.shortBio,
+        politicalBackground: formState.politicalBackground,
+        previousPositions: formState.previousPositionsText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        achievements: formState.achievementsText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        displayOrder: formState.displayOrder,
+        isActive: formState.isActive,
       });
-
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setActionError(data.error || 'Failed to save candidate.');
-        return;
-      }
 
       setEditorOpen(false);
       setActionBanner(
-        formState.id ? `Updated ${formState.name}.` : `Added ${formState.name}.`,
+        formState.candidateId
+          ? `Updated ${formState.name}.`
+          : `Added ${formState.name}.`,
       );
-      await fetchOverview(token);
-      await syncPublicPoll();
-    } catch {
-      setActionError('Network error saving candidate.');
+    } catch (err) {
+      if (err instanceof VoteUserError) {
+        setActionError(err.message);
+      } else {
+        setActionError('Failed to save candidate to Firestore.');
+      }
     } finally {
       setSavingCandidate(false);
     }
   };
 
   const handleToggleCandidate = async (c: RankedCandidate) => {
-    if (!token) return;
     setActionError(null);
     setActionBanner(null);
     try {
-      const res = await fetch(`/api/admin/candidates/${c.id}/toggle`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) {
-        const data = (await res.json()) as { error?: string };
-        setActionError(data.error || 'Unable to update visibility.');
-        return;
-      }
+      await toggleCandidateInFirestore(DEFAULT_POLL_ID, c);
       setActionBanner(
         `${c.name} is now ${c.isActive ? 'hidden from' : 'visible on'} the public poll.`,
       );
-      await fetchOverview(token);
-      await syncPublicPoll();
     } catch {
-      setActionError('Network error toggling candidate visibility.');
+      setActionError('Unable to update candidate visibility.');
     }
   };
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
-    if (!token) return;
     setSavingSettings(true);
     setActionError(null);
     setActionBanner(null);
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          title: settingsTitle,
-          subtitle: settingsSubtitle,
-          isOpen: settingsOpen,
-          maxVotesPerIpHour: settingsMaxIp,
-        }),
+      await savePollSettingsInFirestore(DEFAULT_POLL_ID, {
+        title: settingsTitle,
+        subtitle: settingsSubtitle,
+        isOpen: settingsOpen,
       });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setActionError(data.error || 'Unable to update poll settings.');
-        return;
-      }
       setActionBanner(
         `Poll settings saved. Voting is now ${settingsOpen ? 'Open' : 'Closed'}.`,
       );
-      await fetchOverview(token);
-      await syncPublicPoll();
-    } catch {
-      setActionError('Network error saving settings.');
+    } catch (err) {
+      if (err instanceof VoteUserError) {
+        setActionError(err.message);
+      } else {
+        setActionError('Unable to update poll settings.');
+      }
     } finally {
       setSavingSettings(false);
     }
   };
 
-  if (statusLoading) {
+  const handleExportVotesCsv = () => {
+    const header = 'mobile_number,candidate_id,candidate_name,poll_id,submitted_at\n';
+    const lines = votes.map((v) =>
+      [
+        v.mobileNumber,
+        v.candidateId,
+        `"${v.candidateName.replace(/"/g, '""')}"`,
+        v.pollId,
+        v.submittedAt,
+      ].join(','),
+    );
+    const blob = new Blob([header + lines.join('\n')], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${DEFAULT_POLL_ID}-submitted-votes.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (!authReady) {
     return (
       <div className="max-w-md mx-auto px-4 py-16 text-center text-sm text-[#A6A9AD]/70">
-        Checking administrator access...
+        Checking administrator authentication...
       </div>
     );
   }
 
-  if (!token) {
+  if (!user) {
     return (
       <section className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="border border-[#A6A9AD]/25 rounded-lg p-6 sm:p-8 bg-[#0B0B0D]">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#A6A9AD]/70">
-            <Lock className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {initialized ? 'Administrator Sign In' : 'First-Run Admin Setup'}
-            </span>
+        <div className="border border-[#A6A9AD]/25 rounded-lg p-6 sm:p-8 bg-[#0B0B0D] space-y-5">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#A6A9AD]/70">
+              <Lock className="w-4 h-4" aria-hidden="true" />
+              <span>Protected Administrator Portal</span>
+            </div>
+            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-[#A6A9AD]">
+              Admin Dashboard
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-[#A6A9AD]/75 leading-relaxed">
+              Sign in with an authorized administrator Google account to view
+              submitted mobile numbers alongside candidate selections, manage
+              candidates, and update poll status.
+            </p>
           </div>
-
-          <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-[#A6A9AD]">
-            {initialized ? 'Admin Dashboard' : 'Claim Admin Access'}
-          </h1>
-
-          <p className="mt-2 text-xs sm:text-sm text-[#A6A9AD]/75 leading-relaxed">
-            {initialized
-              ? 'Authorized Uttar Pradesh 2027 poll administrators only.'
-              : 'No ADMIN_PASSCODE secret or administrator account is set yet. Create the initial administrator credentials to lock and manage this poll.'}
-          </p>
 
           {authError && (
             <div
               role="alert"
-              className="mt-4 p-3 rounded-md border border-[#A6A9AD]/45 bg-[#A6A9AD]/10 text-xs sm:text-sm text-[#A6A9AD]"
+              className="p-3 rounded-md border border-[#A6A9AD]/45 bg-[#A6A9AD]/10 text-xs sm:text-sm text-[#A6A9AD]"
             >
               {authError}
             </div>
           )}
 
-          <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4">
-            {!envPasscodeActive && (
-              <div>
-                <label
-                  htmlFor="admin-email"
-                  className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
-                >
-                  Administrator Email
-                </label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  required
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  placeholder="admin@example.com"
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
-                />
-              </div>
-            )}
+          <button
+            type="button"
+            onClick={() => void handleGoogleSignIn()}
+            disabled={signingIn}
+            className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 disabled:opacity-50 transition-colors cursor-pointer"
+          >
+            {signingIn ? 'Signing In...' : 'Sign In with Google'}
+          </button>
+        </div>
+      </section>
+    );
+  }
 
-            <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
-              >
-                {envPasscodeActive ? 'Admin Passcode' : 'Password (min 8 chars)'}
-              </label>
-              <input
-                id="admin-password"
-                type="password"
-                required
-                minLength={envPasscodeActive ? 1 : 8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={authSubmitting}
-              className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 disabled:opacity-50 transition-colors cursor-pointer"
-            >
-              {authSubmitting
-                ? 'Verifying...'
-                : initialized
-                  ? 'Sign In to Dashboard'
-                  : 'Create Admin Account'}
-            </button>
-          </form>
+  if (isAuthorized === false) {
+    return (
+      <section className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <div className="border border-[#A6A9AD]/25 rounded-lg p-6 sm:p-8 bg-[#0B0B0D] space-y-4">
+          <div className="text-xs font-mono uppercase tracking-widest text-[#A6A9AD]/70">
+            Access Restricted
+          </div>
+          <h1 className="font-display text-2xl font-semibold text-[#A6A9AD]">
+            Administrator Permission Required
+          </h1>
+          <p className="text-sm text-[#A6A9AD]/75 leading-relaxed">
+            Signed in as <span className="font-mono text-[#A6A9AD]">{user.email}</span>.
+            This account is not authorized to read submitted mobile numbers or
+            manage the Uttar Pradesh 2027 poll.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="w-full min-h-[44px] px-5 py-2.5 rounded-md border border-[#A6A9AD]/35 text-sm font-semibold text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
+          >
+            Sign Out
+          </button>
         </div>
       </section>
     );
@@ -482,66 +456,91 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#A6A9AD]/15">
         <div>
           <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
-            Signed in as {adminEmail}
+            Signed in as {user.email}
           </div>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#A6A9AD]">
             UP 2027 Poll Administration
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setToken(null);
-            setOverview(null);
-          }}
-          className="min-h-[40px] px-4 py-2 rounded-md border border-[#A6A9AD]/30 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
-        >
-          <LogOut className="w-4 h-4" aria-hidden="true" />
-          <span>Sign Out</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void loadAdminRecords()}
+            disabled={loadingData}
+            className="min-h-[40px] px-3.5 py-2 rounded-md border border-[#A6A9AD]/30 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="min-h-[40px] px-4 py-2 rounded-md border border-[#A6A9AD]/30 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span>Sign Out</span>
+          </button>
+        </div>
       </div>
 
-      {/* KPI Summary Strip */}
-      {overview && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-            <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-              Total Valid Votes
-            </div>
-            <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
-              {overview.poll.totalVotes.toLocaleString('en-IN')}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-            <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-              Votes (Last 24h)
-            </div>
-            <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
-              {overview.votesLast24h.toLocaleString('en-IN')}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-            <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-              Poll Status
-            </div>
-            <div className="mt-1 text-2xl font-display font-semibold text-[#A6A9AD]">
-              {overview.poll.settings.isOpen ? 'Open' : 'Closed'}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-            <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-              Security Alerts
-            </div>
-            <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
-              {overview.securityEvents.length}
-            </div>
-          </div>
+      {/* Firestore Seed Prompt when candidates aren't stored as docs yet */}
+      {poll && !poll.seededInFirestore && (
+        <div className="p-4 rounded-lg border border-[#A6A9AD]/30 bg-[#A6A9AD]/[0.04] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm text-[#A6A9AD]/85">
+            Default Uttar Pradesh 2027 candidates are active. Persist the poll
+            configuration and 8 candidate profiles into Firestore to customize
+            or toggle candidates.
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleSeedPoll()}
+            disabled={seeding}
+            className="min-h-[40px] px-4 py-2 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
+          >
+            {seeding ? 'Initializing...' : 'Initialize Poll in Firestore'}
+          </button>
         </div>
       )}
+
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
+            Submitted Votes (Aggregated)
+          </div>
+          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
+            {(poll?.totalVotes ?? 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
+            Individual Vote Records
+          </div>
+          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
+            {votes.length.toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
+            Poll Status
+          </div>
+          <div className="mt-1 text-2xl font-display font-semibold text-[#A6A9AD]">
+            {poll?.settings.isOpen ?? true ? 'Open' : 'Closed'}
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
+            Contact Messages
+          </div>
+          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
+            {contactMessages.length}
+          </div>
+        </div>
+      </div>
 
       {actionBanner && (
         <div className="p-3.5 rounded-md border border-[#A6A9AD]/40 bg-[#A6A9AD]/10 text-sm text-[#A6A9AD] flex items-center gap-2">
@@ -559,14 +558,15 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
         </div>
       )}
 
-      {/* Segmented Navigation Tabs */}
+      {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-md border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+        <div className="inline-flex flex-wrap p-1 rounded-md border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
           {(
             [
+              ['votes', 'Submitted Votes'],
               ['candidates', 'Candidates'],
               ['settings', 'Poll Settings'],
-              ['security', 'Security & Inbox'],
+              ['inbox', 'Inbox'],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -594,16 +594,94 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             <span>Add Candidate</span>
           </button>
         )}
+
+        {activeTab === 'votes' && votes.length > 0 && (
+          <button
+            type="button"
+            onClick={handleExportVotesCsv}
+            className="min-h-[42px] px-4 py-2 rounded-md border border-[#A6A9AD]/35 text-xs sm:text-sm font-medium text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>Export CSV</span>
+          </button>
+        )}
       </div>
 
-      {loadingOverview && !overview ? (
-        <div className="py-12 text-center text-sm text-[#A6A9AD]/65">
-          Loading poll administration data...
-        </div>
-      ) : null}
+      {/* Tab 1: Protected Submitted Mobile Numbers & Votes */}
+      {activeTab === 'votes' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#A6A9AD]/70">
+            <p>
+              Protected administrator ledger showing submitted 10-digit Indian
+              mobile numbers alongside selected candidates. Mobile ownership is
+              not OTP-verified; records represent submitted numbers and votes.
+            </p>
+          </div>
 
-      {/* Tab 1: Candidates */}
-      {overview && activeTab === 'candidates' && (
+          <div className="overflow-x-auto border border-[#A6A9AD]/20 rounded-lg">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#A6A9AD]/15 text-xs font-mono uppercase text-[#A6A9AD]/65">
+                  <th className="py-3 px-4">Submitted Mobile</th>
+                  <th className="py-3 px-4">Selected Candidate</th>
+                  <th className="py-3 px-4">Candidate ID</th>
+                  <th className="py-3 px-4">Poll ID</th>
+                  <th className="py-3 px-4 text-right">Submitted At</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#A6A9AD]/12">
+                {loadingData ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="py-8 px-4 text-center text-sm text-[#A6A9AD]/65"
+                    >
+                      Loading submitted vote records...
+                    </td>
+                  </tr>
+                ) : votes.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={5}
+                      className="py-8 px-4 text-center text-sm text-[#A6A9AD]/65"
+                    >
+                      No votes have been submitted in this poll yet.
+                    </td>
+                  </tr>
+                ) : (
+                  votes.map((v) => (
+                    <tr
+                      key={v.mobileNumber}
+                      className="hover:bg-[#A6A9AD]/[0.02]"
+                    >
+                      <td className="py-3 px-4 font-mono tabular-nums text-[#A6A9AD]">
+                        +91 {v.mobileNumber}
+                      </td>
+                      <td className="py-3 px-4 text-[#A6A9AD]">
+                        {v.candidateName}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-[#A6A9AD]/75">
+                        #{v.candidateId}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-[#A6A9AD]/75">
+                        {v.pollId}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-[#A6A9AD]/70 tabular-nums">
+                        {v.submittedAt
+                          ? new Date(v.submittedAt).toLocaleString('en-IN')
+                          : 'Pending'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: Candidates */}
+      {poll && activeTab === 'candidates' && (
         <div className="space-y-6">
           {editorOpen && (
             <form
@@ -612,7 +690,9 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             >
               <div className="flex items-center justify-between pb-3 border-b border-[#A6A9AD]/15">
                 <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
-                  {formState.id ? `Edit ${formState.name}` : 'Add New Candidate'}
+                  {formState.candidateId
+                    ? `Edit ${formState.name}`
+                    : 'Add New Candidate'}
                 </h2>
                 <button
                   type="button"
@@ -693,7 +773,10 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                     type="text"
                     value={formState.constituency}
                     onChange={(e) =>
-                      setFormState((p) => ({ ...p, constituency: e.target.value }))
+                      setFormState((p) => ({
+                        ...p,
+                        constituency: e.target.value,
+                      }))
                     }
                     className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
                   />
@@ -727,7 +810,10 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                       type="checkbox"
                       checked={formState.isActive}
                       onChange={(e) =>
-                        setFormState((p) => ({ ...p, isActive: e.target.checked }))
+                        setFormState((p) => ({
+                          ...p,
+                          isActive: e.target.checked,
+                        }))
                       }
                       className="w-4 h-4 accent-[#A6A9AD]"
                     />
@@ -851,7 +937,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                     htmlFor="cand-achievements"
                     className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
                   >
-                    Verified Public Record (one per line)
+                    Documented Public Record (one per line)
                   </label>
                   <textarea
                     id="cand-achievements"
@@ -887,7 +973,6 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             </form>
           )}
 
-          {/* Candidate Table */}
           <div className="overflow-x-auto border border-[#A6A9AD]/20 rounded-lg">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
@@ -901,7 +986,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#A6A9AD]/12">
-                {overview.poll.candidates.map((c) => (
+                {poll.candidates.map((c) => (
                   <tr key={c.id} className="hover:bg-[#A6A9AD]/[0.02]">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
@@ -910,7 +995,9 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                           name={c.name}
                           sizeClass="w-10 h-10"
                         />
-                        <span className="font-medium text-[#A6A9AD]">{c.name}</span>
+                        <span className="font-medium text-[#A6A9AD]">
+                          {c.name}
+                        </span>
                       </div>
                     </td>
                     <td className="py-3 px-4 text-[#A6A9AD]/75">{c.party}</td>
@@ -937,7 +1024,9 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                           type="button"
                           onClick={() => void handleToggleCandidate(c)}
                           aria-label={
-                            c.isActive ? `Deactivate ${c.name}` : `Activate ${c.name}`
+                            c.isActive
+                              ? `Deactivate ${c.name}`
+                              : `Activate ${c.name}`
                           }
                           className="p-2 rounded border border-[#A6A9AD]/25 text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
                         >
@@ -957,8 +1046,8 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
         </div>
       )}
 
-      {/* Tab 2: Poll Settings */}
-      {overview && activeTab === 'settings' && (
+      {/* Tab 3: Poll Settings */}
+      {activeTab === 'settings' && (
         <form
           onSubmit={handleSaveSettings}
           className="max-w-2xl p-6 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03] space-y-5"
@@ -1003,43 +1092,16 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="poll-ip-limit"
-                className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1.5"
-              >
-                Max Votes Per IP / Hour
-              </label>
+          <div className="pt-1">
+            <label className="inline-flex items-center gap-2.5 text-sm text-[#A6A9AD] cursor-pointer">
               <input
-                id="poll-ip-limit"
-                type="number"
-                min={1}
-                max={100}
-                value={settingsMaxIp}
-                onChange={(e) => setSettingsMaxIp(Number(e.target.value))}
-                className="w-full min-h-[42px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm font-mono text-[#A6A9AD]"
+                type="checkbox"
+                checked={settingsOpen}
+                onChange={(e) => setSettingsOpen(e.target.checked)}
+                className="w-4 h-4 accent-[#A6A9AD]"
               />
-            </div>
-
-            <div className="flex items-end pb-2">
-              <label className="inline-flex items-center gap-2.5 text-sm text-[#A6A9AD] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settingsOpen}
-                  onChange={(e) => setSettingsOpen(e.target.checked)}
-                  className="w-4 h-4 accent-[#A6A9AD]"
-                />
-                <span>Voting Open to Public</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-md border border-[#A6A9AD]/20 text-xs text-[#A6A9AD]/75 leading-relaxed">
-            <strong>SMS Gateway Status:</strong>{' '}
-            {overview.poll.smsConfigured
-              ? 'Live SMS webhook configured via environment variables.'
-              : 'Not configured (SMS_WEBHOOK_URL and SMS_API_KEY are unset). Mobile OTP verification currently issues transparent preview codes.'}
+              <span>Voting Open to Public</span>
+            </label>
           </div>
 
           <button
@@ -1052,73 +1114,41 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
         </form>
       )}
 
-      {/* Tab 3: Security Events & Contact Inbox */}
-      {overview && activeTab === 'security' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="border border-[#A6A9AD]/20 rounded-lg p-5 space-y-4">
-            <div className="flex items-center gap-2 pb-3 border-b border-[#A6A9AD]/15">
-              <ShieldAlert className="w-4 h-4 text-[#A6A9AD]" aria-hidden="true" />
-              <h2 className="font-display text-lg font-semibold text-[#A6A9AD]">
-                Suspicious Activity &amp; Blocked Attempts
-              </h2>
-            </div>
-
-            {overview.securityEvents.length === 0 ? (
-              <p className="text-sm text-[#A6A9AD]/65">
-                No suspicious voting activity recorded yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#A6A9AD]/12 max-h-96 overflow-y-auto text-xs sm:text-sm">
-                {overview.securityEvents.map((ev) => (
-                  <li key={ev.id} className="py-3 space-y-1">
-                    <div className="flex items-center justify-between gap-2 font-mono text-xs text-[#A6A9AD]">
-                      <span>{ev.event_type}</span>
-                      <span className="text-[#A6A9AD]/55">
-                        {new Date(ev.created_at).toLocaleString('en-IN')}
-                      </span>
-                    </div>
-                    <p className="text-[#A6A9AD]/75">{ev.details}</p>
-                    <div className="font-mono text-[11px] text-[#A6A9AD]/45">
-                      IP Digest: {ev.ip_hash.slice(0, 16)}...
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+      {/* Tab 4: Contact Us Inbox */}
+      {activeTab === 'inbox' && (
+        <div className="border border-[#A6A9AD]/20 rounded-lg p-5 space-y-4">
+          <div className="pb-3 border-b border-[#A6A9AD]/15">
+            <h2 className="font-display text-lg font-semibold text-[#A6A9AD]">
+              Contact Us Inbox
+            </h2>
           </div>
 
-          <div className="border border-[#A6A9AD]/20 rounded-lg p-5 space-y-4">
-            <div className="pb-3 border-b border-[#A6A9AD]/15">
-              <h2 className="font-display text-lg font-semibold text-[#A6A9AD]">
-                Contact Us Inbox
-              </h2>
-            </div>
-
-            {overview.contactMessages.length === 0 ? (
-              <p className="text-sm text-[#A6A9AD]/65">
-                No visitor messages received yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-[#A6A9AD]/12 max-h-96 overflow-y-auto text-xs sm:text-sm">
-                {overview.contactMessages.map((msg) => (
-                  <li key={msg.id} className="py-3 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#A6A9AD]">
-                        {msg.subject}
-                      </span>
-                      <span className="font-mono text-xs text-[#A6A9AD]/55">
-                        {new Date(msg.created_at).toLocaleDateString('en-IN')}
-                      </span>
-                    </div>
-                    <div className="text-xs text-[#A6A9AD]/65">
-                      {msg.name} · {msg.email}
-                    </div>
-                    <p className="text-[#A6A9AD]/80 pt-1">{msg.message}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {contactMessages.length === 0 ? (
+            <p className="text-sm text-[#A6A9AD]/65">
+              No visitor messages received yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#A6A9AD]/12 max-h-96 overflow-y-auto text-xs sm:text-sm">
+              {contactMessages.map((msg) => (
+                <li key={msg.id} className="py-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[#A6A9AD]">
+                      {msg.subject}
+                    </span>
+                    <span className="font-mono text-xs text-[#A6A9AD]/55">
+                      {msg.createdAt
+                        ? new Date(msg.createdAt).toLocaleDateString('en-IN')
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#A6A9AD]/65">
+                    {msg.name} · {msg.email}
+                  </div>
+                  <p className="text-[#A6A9AD]/80 pt-1">{msg.message}</p>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </section>

@@ -98,7 +98,7 @@ export function CandidateProfileModal({
               </div>
               <div className="h-8 w-px bg-[#A6A9AD]/15" aria-hidden="true" />
               <div>
-                <div className="text-xs text-[#A6A9AD]/60 uppercase">Valid Votes</div>
+                <div className="text-xs text-[#A6A9AD]/60 uppercase">Submitted Votes</div>
                 <div className="text-lg font-semibold text-[#A6A9AD]">
                   {candidate.votes.toLocaleString('en-IN')}
                 </div>

@@ -1,5 +1,8 @@
+export const DEFAULT_POLL_ID = 'up-2027';
+
 export interface CandidateRecord {
   id: number;
+  docId?: string;
   slug: string;
   name: string;
   party: string;
@@ -24,11 +27,10 @@ export interface RankedCandidate extends CandidateRecord {
 }
 
 export interface PollSettings {
+  pollId: string;
   title: string;
   subtitle: string;
   isOpen: boolean;
-  requireOtp: boolean;
-  maxVotesPerIpHour: number;
   updatedAt: string;
 }
 
@@ -39,7 +41,14 @@ export interface PollResponse {
   topThree: RankedCandidate[];
   remaining: RankedCandidate[];
   candidates: RankedCandidate[];
-  smsConfigured: boolean;
+  seededInFirestore?: boolean;
+}
+
+export interface VoteSubmissionPayload {
+  mobileNumber: string;
+  candidateId: string;
+  candidateName: string;
+  pollId: string;
 }
 
 export function calculateCandidateRankings(
@@ -126,6 +135,35 @@ export function normalizeIndianMobile(input: string): string | null {
     return null;
   }
   return tenDigits;
+}
+
+export function buildVoteSubmissionPayload(params: {
+  mobileInput: string;
+  candidateId: string | number;
+  candidateName: string;
+  pollId?: string;
+}): VoteSubmissionPayload | null {
+  const mobileNumber = normalizeIndianMobile(params.mobileInput);
+  const candidateId = String(params.candidateId || '').trim();
+  const candidateName = params.candidateName.trim();
+  const pollId = (params.pollId || DEFAULT_POLL_ID).trim();
+
+  if (
+    !mobileNumber ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(candidateId) ||
+    candidateName.length < 2 ||
+    candidateName.length > 120 ||
+    !/^[a-zA-Z0-9_-]{2,64}$/.test(pollId)
+  ) {
+    return null;
+  }
+
+  return {
+    mobileNumber,
+    candidateId,
+    candidateName,
+    pollId,
+  };
 }
 
 export function isValidImageUrlOrPath(url: string): boolean {

@@ -1,0 +1,127 @@
+import { motion } from 'motion/react';
+import type { RankedCandidate } from '../shared/pollLogic';
+import { CandidateAvatar } from './CandidateAvatar';
+
+interface TopThreeLeaderboardProps {
+  topThree: RankedCandidate[];
+  pollOpen: boolean;
+  onSelectCandidate: (candidate: RankedCandidate) => void;
+  onVoteCandidate: (candidate: RankedCandidate) => void;
+}
+
+export function TopThreeLeaderboard({
+  topThree,
+  pollOpen,
+  onSelectCandidate,
+  onVoteCandidate,
+}: TopThreeLeaderboardProps) {
+  if (topThree.length === 0) {
+    return null;
+  }
+
+  const rank1 = topThree[0];
+  const rank2 = topThree[1];
+  const rank3 = topThree[2];
+
+  const renderPodiumSpot = (
+    candidate: RankedCandidate,
+    tier: 'first' | 'second' | 'third',
+  ) => {
+    const isFirst = tier === 'first';
+    const avatarSize = isFirst
+      ? 'w-40 h-40 sm:w-48 sm:h-48 lg:w-56 lg:h-56'
+      : 'w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44';
+    const ringClass = isFirst
+      ? 'border-2 border-[#A6A9AD]'
+      : 'border border-[#A6A9AD]/45';
+
+    const gridPositionClass = isFirst
+      ? 'col-span-2 md:col-span-1 md:order-2 md:-translate-y-6'
+      : tier === 'second'
+        ? 'col-span-1 md:order-1'
+        : 'col-span-1 md:order-3';
+
+    return (
+      <motion.div
+        key={candidate.id}
+        layout
+        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        data-testid={`leaderboard-rank-${candidate.rank}`}
+        className={`flex flex-col items-center text-center ${gridPositionClass}`}
+      >
+        <div className="mb-3 font-mono text-xs tracking-widest uppercase text-[#A6A9AD]/75 tabular-nums">
+          Rank {String(candidate.rank).padStart(2, '0')}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onSelectCandidate(candidate)}
+          aria-label={`View profile for ${candidate.name}`}
+          className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-[#A6A9AD] cursor-pointer"
+        >
+          <CandidateAvatar
+            src={candidate.photoUrl}
+            name={candidate.name}
+            sizeClass={avatarSize}
+            ringClass={ringClass}
+          />
+        </button>
+
+        <div className="mt-4 max-w-[260px]">
+          <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-semibold text-[#A6A9AD] leading-snug">
+            <button
+              type="button"
+              onClick={() => onSelectCandidate(candidate)}
+              className="hover:underline underline-offset-4 cursor-pointer"
+            >
+              {candidate.name}
+            </button>
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-[#A6A9AD]/70 leading-snug">
+            {candidate.party}
+          </p>
+
+          <div className="mt-2.5 flex items-center justify-center gap-2 font-mono text-xs sm:text-sm text-[#A6A9AD] tabular-nums">
+            <span className="font-semibold">{candidate.percentage.toFixed(1)}%</span>
+            <span aria-hidden="true" className="text-[#A6A9AD]/35">
+              ·
+            </span>
+            <span className="text-[#A6A9AD]/75">
+              {candidate.votes.toLocaleString('en-IN')}{' '}
+              {candidate.votes === 1 ? 'vote' : 'votes'}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={!pollOpen}
+          onClick={() => onVoteCandidate(candidate)}
+          aria-label={`Vote for ${candidate.name}`}
+          className={`mt-4 min-h-[44px] px-7 py-2.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            pollOpen
+              ? isFirst
+                ? 'bg-[#A6A9AD] text-[#0B0B0D] hover:bg-[#A6A9AD]/90 cursor-pointer'
+                : 'border border-[#A6A9AD]/60 text-[#A6A9AD] hover:bg-[#A6A9AD] hover:text-[#0B0B0D] cursor-pointer'
+              : 'border border-[#A6A9AD]/20 text-[#A6A9AD]/40 cursor-not-allowed'
+          }`}
+        >
+          {pollOpen ? `Vote` : 'Poll Closed'}
+        </button>
+      </motion.div>
+    );
+  };
+
+  return (
+    <section
+      aria-label="Top Three Candidates Circular Leaderboard"
+      className="pt-10 pb-10 sm:pt-14 sm:pb-14"
+    >
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-10 md:gap-8 items-end">
+        {rank1 && renderPodiumSpot(rank1, 'first')}
+        {rank2 && renderPodiumSpot(rank2, 'second')}
+        {rank3 && renderPodiumSpot(rank3, 'third')}
+      </div>
+    </section>
+  );
+}

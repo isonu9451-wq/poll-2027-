@@ -1,0 +1,6 @@
+{
+  "name": "Who's Your Next CM? – Uttar Pradesh 2027",
+  "description": "Independent public-opinion voting platform exclusively for Uttar Pradesh 2027 Chief Minister choice, featuring a live circular top-three leaderboard, verified voting, and candidate profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -74,17 +74,6 @@ export function RemainingCandidatesList({
                   {candidate.votes.toLocaleString('en-IN')}{' '}
                   {candidate.votes === 1 ? 'vote' : 'votes'}
                 </div>
-                <div
-                  aria-hidden="true"
-                  className="mt-1 ml-auto w-20 h-1 rounded-full bg-[#C7C7C7]/20 overflow-hidden"
-                >
-                  <div
-                    className="h-full bg-[#C7C7C7] transition-all duration-500"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, candidate.percentage))}%`,
-                    }}
-                  />
-                </div>
               </div>
 
               <button

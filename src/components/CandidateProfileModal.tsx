@@ -11,6 +11,43 @@ interface CandidateProfileModalProps {
   onShareCandidate: (candidate: RankedCandidate) => void;
 }
 
+function FormattedBioText({ text }: { text: string }) {
+  const blocks = text
+    .split(/\n+/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  return (
+    <div className="space-y-3">
+      {blocks.map((block, idx) => {
+        const boldMatch = /^\*\*(.+?)\*\*$/.exec(block);
+        const markdownHeadingMatch = /^#{1,4}\s+(.+)$/.exec(block);
+        const headingText = boldMatch?.[1] ?? markdownHeadingMatch?.[1];
+
+        if (headingText) {
+          return (
+            <h4
+              key={idx}
+              className="pt-2 first:pt-0 text-sm sm:text-base font-bold text-[#C7C7C7]"
+            >
+              {headingText}
+            </h4>
+          );
+        }
+
+        return (
+          <p
+            key={idx}
+            className="font-normal text-[#C7C7C7]/90 leading-relaxed max-w-prose"
+          >
+            {block}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export function CandidateProfileModal({
   candidate,
   pollOpen,
@@ -139,49 +176,53 @@ export function CandidateProfileModal({
         </div>
 
         {/* Profile Details */}
-        <div className="mt-6 space-y-6 text-sm sm:text-base leading-relaxed">
-          <div>
-            <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
+        <div className="mt-7 space-y-8 text-sm sm:text-base leading-relaxed">
+          <section>
+            <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#C7C7C7] pb-2 mb-3.5 border-b border-[#C7C7C7]/25">
               Short Biography
             </h3>
-            <p className="text-[#C7C7C7]/95 max-w-prose">{candidate.shortBio}</p>
-          </div>
+            <FormattedBioText text={candidate.shortBio} />
+          </section>
 
-          <div>
-            <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
+          <section>
+            <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#C7C7C7] pb-2 mb-3.5 border-b border-[#C7C7C7]/25">
               Political Background
             </h3>
-            <p className="text-[#C7C7C7]/90 max-w-prose">
-              {candidate.politicalBackground}
-            </p>
-          </div>
+            <FormattedBioText text={candidate.politicalBackground} />
+          </section>
 
           {candidate.previousPositions.length > 0 && (
-            <div>
-              <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
-                Previous & Current Public Positions
+            <section>
+              <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#C7C7C7] pb-2 mb-3.5 border-b border-[#C7C7C7]/25">
+                Previous &amp; Current Public Positions
               </h3>
-              <ul className="space-y-2 border-t border-[#C7C7C7]/20 pt-3">
+              <ul className="space-y-2.5">
                 {candidate.previousPositions.map((pos, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-[#C7C7C7]/90">
-                    <span className="font-mono text-xs text-[#C7C7C7]/75 mt-1 tabular-nums">
+                  <li
+                    key={idx}
+                    className="flex items-start gap-3 font-normal text-[#C7C7C7]/90 leading-relaxed"
+                  >
+                    <span className="font-mono text-xs text-[#C7C7C7]/75 mt-1.5 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span>{pos}</span>
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
 
           {candidate.achievements.length > 0 && (
-            <div>
-              <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
+            <section>
+              <h3 className="text-sm sm:text-base font-bold uppercase tracking-wider text-[#C7C7C7] pb-2 mb-3.5 border-b border-[#C7C7C7]/25">
                 Documented Public Record
               </h3>
-              <ul className="space-y-2 border-t border-[#C7C7C7]/20 pt-3">
+              <ul className="space-y-2.5">
                 {candidate.achievements.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-[#C7C7C7]/90">
+                  <li
+                    key={idx}
+                    className="flex items-start gap-3 font-normal text-[#C7C7C7]/90 leading-relaxed"
+                  >
                     <span className="font-mono text-xs text-[#C7C7C7]/75 mt-1">
                       —
                     </span>
@@ -189,7 +230,7 @@ export function CandidateProfileModal({
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
 
           <div className="pt-4 border-t border-[#C7C7C7]/20 text-xs text-[#C7C7C7]/80 space-y-1">

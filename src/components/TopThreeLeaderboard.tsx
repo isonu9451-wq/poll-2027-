@@ -30,7 +30,9 @@ export function TopThreeLeaderboard({
     const isFirst = tier === 'first';
     const avatarSize = isFirst
       ? 'w-40 h-40 sm:w-48 sm:h-48 lg:w-56 lg:h-56'
-      : 'w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44';
+      : tier === 'second'
+        ? 'w-32 h-32 sm:w-40 sm:h-40 lg:w-44 lg:h-44'
+        : 'w-28 h-28 sm:w-32 sm:h-32 lg:w-36 lg:h-36';
     const ringClass = isFirst
       ? 'border-2 border-[#C7C7C7]'
       : 'border border-[#C7C7C7]/55';
@@ -96,17 +98,6 @@ export function TopThreeLeaderboard({
               {candidate.votes.toLocaleString('en-IN')}{' '}
               {candidate.votes === 1 ? 'vote' : 'votes'}
             </span>
-          </div>
-
-          {/* Crisp Share Indicator */}
-          <div
-            aria-hidden="true"
-            className="mt-1.5 mx-auto w-36 sm:w-44 h-1.5 rounded-full bg-[#C7C7C7]/20 overflow-hidden"
-          >
-            <div
-              className="h-full bg-[#C7C7C7] transition-all duration-500"
-              style={{ width: `${Math.min(100, Math.max(0, candidate.percentage))}%` }}
-            />
           </div>
         </div>
 

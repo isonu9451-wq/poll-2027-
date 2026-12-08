@@ -33,6 +33,17 @@ service cloud.firestore {
       return mobile is string && mobile.size() == 10 && mobile.matches('^[6-9][0-9]{9}$');
     }
 
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidVoterKey(voterKey) {
+      return voterKey is string &&
+             voterKey.size() >= 10 &&
+             voterKey.size() <= 64 &&
+             (voterKey.matches('^[6-9][0-9]{9}$') || voterKey.matches('^e_[a-f0-9]{48}$'));
+    }
+
     function isBootstrappedAdmin() {
       return isSignedIn() &&
              request.auth.token.email_verified == true &&
@@ -58,11 +69,7 @@ service cloud.firestore {
       return (cid == '1' && cname == 'Yogi Adityanath') ||
              (cid == '2' && cname == 'Akhilesh Yadav') ||
              (cid == '3' && cname == 'Mayawati') ||
-             (cid == '4' && cname == 'Priyanka Gandhi Vadra') ||
-             (cid == '5' && cname == 'Chandrashekhar Azad') ||
-             (cid == '6' && cname == 'Keshav Prasad Maurya') ||
-             (cid == '7' && cname == 'Brajesh Pathak') ||
-             (cid == '8' && cname == 'Aradhana Mishra');
+             (cid == '4' && cname == 'Chandrashekhar Azad');
     }
 
     function isValidActiveCandidate(pollId, cid, cname) {
@@ -91,13 +98,13 @@ service cloud.firestore {
                'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
                'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
                'previousPositions', 'achievements', 'constituency', 'isActive',
-               'displayOrder', 'updatedAt'
+               'displayOrder', 'seededSampleVotes', 'updatedAt'
              ]) &&
              data.keys().hasOnly([
                'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
                'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
                'previousPositions', 'achievements', 'constituency', 'isActive',
-               'displayOrder', 'updatedAt'
+               'displayOrder', 'seededSampleVotes', 'updatedAt'
              ]) &&
              isValidId(data.candidateId) &&
              data.candidateId == cid &&
@@ -117,6 +124,7 @@ service cloud.firestore {
              data.constituency is string && data.constituency.size() >= 1 && data.constituency.size() <= 120 &&
              data.isActive is bool &&
              data.displayOrder is int && data.displayOrder >= 1 && data.displayOrder <= 10000 &&
+             data.seededSampleVotes is int && data.seededSampleVotes >= 0 && data.seededSampleVotes <= 10000000 &&
              data.updatedAt == request.time;
     }
 
@@ -130,28 +138,58 @@ service cloud.firestore {
              data.updatedAt == request.time;
     }
 
-    function isValidVote(data, pollId, mobile) {
-      return data.keys().hasAll(['mobileNumber', 'candidateId', 'candidateName', 'pollId', 'ballotId', 'submittedAt']) &&
-             data.keys().hasOnly(['mobileNumber', 'candidateId', 'candidateName', 'pollId', 'ballotId', 'submittedAt']) &&
-             isValidIndianMobile(mobile) &&
-             isValidIndianMobile(data.mobileNumber) &&
-             data.mobileNumber == mobile &&
+    function isValidVote(data, pollId, voterKey) {
+      return data.keys().hasAll([
+               'voterKey', 'contactType', 'contactValue', 'mobileNumber',
+               'emailAddress', 'candidateId', 'candidateName', 'pollId',
+               'ballotId', 'otpVerified', 'otpProofId', 'submittedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'voterKey', 'contactType', 'contactValue', 'mobileNumber',
+               'emailAddress', 'candidateId', 'candidateName', 'pollId',
+               'ballotId', 'otpVerified', 'otpProofId', 'submittedAt'
+             ]) &&
+             isValidVoterKey(voterKey) &&
+             isValidVoterKey(data.voterKey) &&
+             data.voterKey == voterKey &&
+             data.contactType is string &&
+             data.contactType.size() >= 5 &&
+             data.contactType.size() <= 6 &&
+             (
+               (
+                 data.contactType == 'mobile' &&
+                 isValidIndianMobile(voterKey) &&
+                 isValidIndianMobile(data.contactValue) &&
+                 data.contactValue == voterKey &&
+                 data.mobileNumber == data.contactValue &&
+                 data.emailAddress is string && data.emailAddress == ''
+               ) ||
+               (
+                 data.contactType == 'email' &&
+                 voterKey.matches('^e_[a-f0-9]{48}$') &&
+                 isValidEmail(data.contactValue) &&
+                 data.emailAddress == data.contactValue &&
+                 data.mobileNumber is string && data.mobileNumber == ''
+               )
+             ) &&
              isValidId(data.candidateId) &&
              data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 120 &&
              isValidId(data.pollId) && data.pollId == pollId &&
              isValidBallotId(data.ballotId) &&
+             data.otpVerified is bool && data.otpVerified == true &&
+             isValidBallotId(data.otpProofId) &&
              data.submittedAt == request.time;
     }
 
     function isValidBallot(data, pollId, ballotId) {
-      return data.keys().hasAll(['ballotId', 'pollId', 'candidateId', 'mobileNumber', 'submittedAt']) &&
-             data.keys().hasOnly(['ballotId', 'pollId', 'candidateId', 'mobileNumber', 'submittedAt']) &&
+      return data.keys().hasAll(['ballotId', 'pollId', 'candidateId', 'voterKey', 'submittedAt']) &&
+             data.keys().hasOnly(['ballotId', 'pollId', 'candidateId', 'voterKey', 'submittedAt']) &&
              isValidBallotId(ballotId) &&
              isValidBallotId(data.ballotId) &&
              data.ballotId == ballotId &&
              isValidId(data.pollId) && data.pollId == pollId &&
              isValidId(data.candidateId) &&
-             isValidIndianMobile(data.mobileNumber) &&
+             isValidVoterKey(data.voterKey) &&
              data.submittedAt == request.time;
     }
 
@@ -217,14 +255,13 @@ service cloud.firestore {
         allow delete: if isAdmin() && isValidId(pollId) && isValidId(candidateId);
       }
 
-      // 8. Protected Individual Vote Records (Mobile Number Stored Only for Admin Review)
-      // Document ID is normalized 10-digit Indian mobile number to guarantee 1 vote per mobile per poll atomically.
-      match /votes/{mobileNumber} {
-        allow get: if isAdmin() && isValidId(pollId) && isValidIndianMobile(mobileNumber);
+      // 8. Protected Individual OTP-Verified Vote Records (Admin-Only Reads)
+      match /votes/{voterKey} {
+        allow get: if isAdmin() && isValidId(pollId) && isValidVoterKey(voterKey);
         allow list: if isAdmin();
         allow create: if isValidId(pollId) &&
-                      isValidVote(incoming(), pollId, mobileNumber) &&
-                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(mobileNumber)) &&
+                      isValidVote(incoming(), pollId, voterKey) &&
+                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(voterKey)) &&
                       isPollOpen(pollId) &&
                       isValidActiveCandidate(pollId, incoming().candidateId, incoming().candidateName) &&
                       getAfter(/databases/$(database)/documents/polls/$(pollId)/tallies/$(incoming().candidateId)).data.lastBallotId == incoming().ballotId;
@@ -238,10 +275,10 @@ service cloud.firestore {
         allow list: if false;
         allow create: if isValidId(pollId) &&
                       isValidBallot(incoming(), pollId, ballotId) &&
-                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)) &&
-                      existsAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)) &&
-                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)).data.ballotId == ballotId &&
-                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().mobileNumber)).data.candidateId == incoming().candidateId;
+                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)) &&
+                      existsAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)) &&
+                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)).data.ballotId == ballotId &&
+                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)).data.candidateId == incoming().candidateId;
         allow update: if false;
         allow delete: if false;
       }

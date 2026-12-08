@@ -6,89 +6,89 @@ import type { RankedCandidate } from '../shared/pollLogic';
 export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
   return (
     <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-10">
-      <header className="pb-6 border-b border-[#A6A9AD]/15">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
-          Uttar Pradesh 2027 · Independent Civic Platform
+      <header className="pb-6 border-b border-[#D5A66D]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+          Uttar Pradesh 2027 · Unofficial Public Opinion Poll
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#A6A9AD]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
           About This Public-Opinion Poll
         </h1>
       </header>
 
-      <section className="space-y-4 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed max-w-prose">
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
-          Purpose & Scope
+      <section className="space-y-4 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed max-w-prose">
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
+          Purpose &amp; Scope
         </h2>
         <p>
           <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong> is an
-          independent public-opinion platform built exclusively for residents and
-          observers of Uttar Pradesh politics. Visitors can explore biographical
-          profiles of prominent political figures, submit one vote per 10-digit
-          Indian mobile number, and view real-time standings.
+          independent public-opinion platform built exclusively for Uttar Pradesh.
+          Visitors can review the four featured Chief Minister contenders, verify
+          participation once via mobile or email OTP, and inspect live
+          aggregated standings.
         </p>
         <p>
           Inclusion on this platform reflects public-interest discussion ahead of
-          the 2027 Uttar Pradesh Legislative Assembly cycle. Listing a leader as
-          a poll option does not imply an official Chief Ministerial nomination
-          by any party.
+          the 2027 Uttar Pradesh Legislative Assembly cycle. It is not an official
+          election survey, prediction, or party nomination list.
         </p>
       </section>
 
-      <section className="space-y-4 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed max-w-prose">
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
-          Poll Transparency &amp; One-Vote-Per-Number Safeguards
+      <section className="space-y-4 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed max-w-prose">
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
+          Poll Transparency &amp; OTP Verification Safeguards
         </h2>
-        <ul className="space-y-3 border-t border-[#A6A9AD]/15 pt-4">
+        <ul className="space-y-3 border-t border-[#D5A66D]/25 pt-4">
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">01</span>
+            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">01</span>
             <span>
-              <strong>Exact Percentage Formula:</strong> Every percentage is
-              calculated directly from aggregated candidate tallies using{' '}
+              <strong>Exact Percentage Formula &amp; Seeded Disclosure:</strong>{' '}
+              Every percentage is calculated dynamically from database totals
+              using{' '}
               <code className="font-mono text-xs">
-                (Candidate Votes / Total Submitted Votes) × 100
+                (Candidate Votes / Total Valid Votes) × 100
               </code>
-              .
+              . Any initial sample/seeded counts displayed during testing are
+              openly disclosed as non-verified baseline counts and tracked
+              separately from genuine OTP-verified public votes in the
+              administrator dashboard.
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">02</span>
+            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">02</span>
             <span>
-              <strong>Atomic One-Vote-Per-Number Enforcement:</strong> Submitted
-              10-digit Indian mobile numbers are normalized and enforced at the
-              database level via atomic Firebase Firestore transactions and
-              security rules so only one vote is permitted per mobile number per
-              poll.
+              <strong>Server-Side OTP &amp; One-Vote-Per-Contact Limit:</strong>{' '}
+              Votes require a single-use 6-digit OTP sent to a 10-digit Indian
+              mobile number or email address via a configured OTP provider,
+              combined with atomic database uniqueness checks so each verified
+              contact can vote only once per poll.
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#A6A9AD]/55 mt-1">03</span>
+            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">03</span>
             <span>
-              <strong>Unverified Mobile Ownership Notice:</strong> Because this
-              poll does not require OTP, login, or registration, recorded
-              entries represent submitted mobile numbers and votes rather than
-              verified voter identities. Individual phone numbers are protected
-              from public view and visible only to authorized administrators.
+              <strong>Strict Privacy Protection:</strong> Mobile numbers, email
+              addresses, and individual voting records are never exposed to the
+              public or passed to advertising providers.
             </span>
           </li>
         </ul>
       </section>
 
-      <section className="space-y-3 text-xs sm:text-sm text-[#A6A9AD]/75 border-t border-[#A6A9AD]/15 pt-6 max-w-prose">
-        <h2 className="font-display text-lg font-semibold text-[#A6A9AD]">
+      <section className="space-y-3 text-xs sm:text-sm text-[#D5A66D]/85 border-t border-[#D5A66D]/25 pt-6 max-w-prose">
+        <h2 className="font-display text-lg font-semibold text-[#D5A66D]">
           Official Disclaimer
         </h2>
         <p>
-          This website is an independent online public-opinion poll and is not
+          This website is an unofficial online public opinion poll and is not
           affiliated with the Election Commission of India, any government body,
-          or any political party. Results represent only the voluntary
-          participants of this platform and are not a scientific probability
-          survey or official electoral forecast.
+          or any political party. Results represent voluntary online participants
+          and are not an election prediction or official electoral result.
         </p>
       </section>
 
       {candidates.length > 0 && (
-        <section className="space-y-2 text-xs text-[#A6A9AD]/60 border-t border-[#A6A9AD]/15 pt-6">
-          <h2 className="font-mono uppercase tracking-wider text-[#A6A9AD]/75">
+        <section className="space-y-2 text-xs text-[#D5A66D]/80 border-t border-[#D5A66D]/25 pt-6">
+          <h2 className="font-mono uppercase tracking-wider text-[#D5A66D]/90">
             Portrait Attributions
           </h2>
           <ul className="space-y-1">
@@ -137,33 +137,33 @@ export function ContactPage() {
 
   return (
     <section className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <header className="pb-6 border-b border-[#A6A9AD]/15">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
-          Editorial & Corrections Desk
+      <header className="pb-6 border-b border-[#D5A66D]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+          Editorial &amp; Corrections Desk
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#A6A9AD]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
           Contact Us
         </h1>
-        <p className="mt-2 text-sm text-[#A6A9AD]/75">
+        <p className="mt-2 text-sm text-[#D5A66D]/85">
           Submit profile corrections, candidate photo licensing notices, or
           platform inquiries for Uttar Pradesh 2027.
         </p>
       </header>
 
       {submitted ? (
-        <div className="mt-8 p-6 rounded-lg border border-[#A6A9AD]/30 bg-[#A6A9AD]/[0.05] space-y-3">
-          <div className="flex items-center gap-2 text-[#A6A9AD] font-semibold">
+        <div className="mt-8 p-6 rounded-lg border border-[#D5A66D]/40 bg-[#D5A66D]/[0.06] space-y-3">
+          <div className="flex items-center gap-2 text-[#D5A66D] font-semibold">
             <Check className="w-5 h-5" aria-hidden="true" />
             <span>Message Received</span>
           </div>
-          <p className="text-sm text-[#A6A9AD]/80">
+          <p className="text-sm text-[#D5A66D]/90">
             Thank you for contacting the Uttar Pradesh 2027 Public Poll team. Your
             submission has been recorded for review.
           </p>
           <button
             type="button"
             onClick={() => setSubmitted(false)}
-            className="min-h-[40px] px-4 py-2 rounded-md border border-[#A6A9AD]/35 text-xs font-medium text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-md border border-[#D5A66D]/45 text-xs font-medium text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer"
           >
             Send Another Message
           </button>
@@ -173,7 +173,7 @@ export function ContactPage() {
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-md border border-[#A6A9AD]/45 bg-[#A6A9AD]/10 text-sm text-[#A6A9AD]"
+              className="p-3 rounded-md border border-[#D5A66D]/55 bg-[#D5A66D]/12 text-sm text-[#D5A66D]"
             >
               {error}
             </div>
@@ -183,7 +183,7 @@ export function ContactPage() {
             <div>
               <label
                 htmlFor="contact-name"
-                className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
+                className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
               >
                 Full Name
               </label>
@@ -193,14 +193,14 @@ export function ContactPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="contact-email"
-                className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
+                className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
               >
                 Email Address
               </label>
@@ -210,7 +210,7 @@ export function ContactPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
               />
             </div>
           </div>
@@ -218,7 +218,7 @@ export function ContactPage() {
           <div>
             <label
               htmlFor="contact-subject"
-              className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
+              className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
             >
               Subject
             </label>
@@ -228,14 +228,14 @@ export function ContactPage() {
               required
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
             />
           </div>
 
           <div>
             <label
               htmlFor="contact-message"
-              className="block text-xs font-mono uppercase tracking-wider text-[#A6A9AD]/75 mb-1.5"
+              className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
             >
               Message
             </label>
@@ -245,14 +245,14 @@ export function ContactPage() {
               required
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-[#A6A9AD] text-sm focus:border-[#A6A9AD]"
+              className="w-full px-3.5 py-2.5 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 disabled:opacity-50 transition-colors cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loading ? 'Sending...' : 'Send Message'}
           </button>
@@ -264,61 +264,59 @@ export function ContactPage() {
 
 export function PrivacyPolicyPage() {
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed">
-      <header className="pb-6 border-b border-[#A6A9AD]/15">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
-          Phone Number Collection &amp; Data Protection
+    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed">
+      <header className="pb-6 border-b border-[#D5A66D]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+          Contact Protection &amp; Poll Privacy
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#A6A9AD]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
           Privacy Policy
         </h1>
       </header>
 
       <div className="space-y-4 max-w-prose">
         <p>
-          We respect participant privacy and disclose clearly how submitted
-          10-digit Indian mobile numbers and vote selections are collected,
-          stored, and restricted on this Uttar Pradesh 2027 public-opinion poll.
+          We respect participant privacy and clearly disclose how 10-digit
+          Indian mobile numbers, email addresses, and vote selections are
+          collected, verified, stored, and protected on this Uttar Pradesh 2027
+          public opinion poll.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          1. Collection &amp; Storage of Submitted Mobile Numbers
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+          1. Contact Collection &amp; OTP Verification
         </h2>
         <p>
-          When you submit a vote, the platform asks only for your 10-digit
-          Indian mobile number. After normalizing the number, we store the
-          submitted mobile number together with your selected candidate ID,
-          selected candidate name, poll ID, and vote submission timestamp inside
-          a protected Firebase Firestore record.
+          When casting a vote, you choose either a 10-digit Indian mobile number
+          or an email address to receive a one-time verification code (OTP). Once
+          verified, your normalized contact detail is stored alongside your
+          selected candidate ID, selected candidate name, poll ID, OTP
+          verification proof ID, and submission timestamp inside a protected
+          Firebase Firestore record.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          2. How Phone Numbers Are Used
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+          2. How Contact Details Are Used
         </h2>
         <p>
-          Submitted mobile numbers are used strictly to enforce a limit of one
-          vote per normalized mobile number per poll and to allow authorized
-          poll administrators to audit submitted mobile numbers alongside their
-          selected candidates. Because OTP, SMS, and account registration are not
-          used, stored entries represent submitted mobile numbers and votes
-          rather than verified voter identities. Submitted numbers are never
-          sold, rented, or used for political campaigning or commercial
-          messaging.
+          Mobile numbers and email addresses are used strictly for one-time OTP
+          delivery, preventing duplicate votes (one vote per verified contact per
+          poll), and authorized poll administration audits. Submitted contact
+          details are never sold, rented, published, or used for political
+          campaigning or commercial messaging.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          3. Public Privacy &amp; Administrator-Only Access
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+          3. Public Privacy &amp; Advertising Separation
         </h2>
         <p>
-          Firebase Firestore security rules prevent public website visitors and
-          other participants from reading individual phone numbers or individual
-          voting records. Public visitors see only aggregated candidate vote
-          counts and percentages. Access to individual submitted mobile numbers
-          and voting records is restricted solely to authenticated, authorized
-          poll administrators.
+          Firestore security rules block public website visitors and other
+          participants from reading any mobile numbers, email addresses, or
+          individual voting records. Public visitors view only aggregated vote
+          counts and percentages. Banner advertisement spaces never receive
+          individual political choices, mobile numbers, or email addresses.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
           4. Contact Form Submissions
         </h2>
         <p>
@@ -333,12 +331,12 @@ export function PrivacyPolicyPage() {
 
 export function TermsPage() {
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#A6A9AD]/85 leading-relaxed">
-      <header className="pb-6 border-b border-[#A6A9AD]/15">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
+    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed">
+      <header className="pb-6 border-b border-[#D5A66D]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
           Platform Usage Rules
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#A6A9AD]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
           Terms &amp; Conditions
         </h1>
       </header>
@@ -349,23 +347,23 @@ export function TermsPage() {
           <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong>,
           you agree to the following platform rules:
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          1. Independent Public-Opinion Poll Only
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+          1. Unofficial Public-Opinion Poll Only
         </h2>
         <p>
-          This platform conducts an informal online public-opinion poll solely
-          for Uttar Pradesh. Results do not represent official election counts,
-          statutory voter rolls, or certified party nominations.
+          This platform conducts an unofficial online public-opinion poll solely
+          for Uttar Pradesh. Results are not an election prediction, official
+          election count, statutory voter roll, or party nomination list.
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
-          2. Fair Participation &amp; One Vote Per Mobile Number
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+          2. Fair Participation &amp; One Vote Per Verified Contact
         </h2>
         <p>
-          Participants may submit only one vote per 10-digit Indian mobile
-          number per poll. Using automated bots, scripts, or fabricated batches
-          of numbers to manipulate standings is strictly prohibited.
+          Participants may submit only one OTP-verified vote per mobile number or
+          email address per poll. Automated bots, scripts, or bulk fabricated
+          submissions are strictly prohibited.
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#A6A9AD] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
           3. Editorial Accuracy
         </h2>
         <p>

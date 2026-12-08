@@ -47,11 +47,12 @@ interface CandidateFormState {
   previousPositionsText: string;
   achievementsText: string;
   displayOrder: number;
+  seededSampleVotes: number;
   isActive: boolean;
 }
 
 const EMPTY_FORM: CandidateFormState = {
-  numericId: 9,
+  numericId: 5,
   name: '',
   party: '',
   partyShort: '',
@@ -62,7 +63,8 @@ const EMPTY_FORM: CandidateFormState = {
   politicalBackground: '',
   previousPositionsText: '',
   achievementsText: '',
-  displayOrder: 10,
+  displayOrder: 5,
+  seededSampleVotes: 0,
   isActive: true,
 };
 
@@ -185,7 +187,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
     setActionBanner(null);
     try {
       await seedPollAndCandidatesInFirestore(DEFAULT_POLL_ID);
-      setActionBanner('UP 2027 poll settings and 8 candidates saved to Firestore.');
+      setActionBanner('UP 2027 poll settings and 4 CM candidates saved to Firestore.');
     } catch (err) {
       setActionError(
         err instanceof Error ? err.message : 'Unable to seed Firestore poll data.',
@@ -203,7 +205,8 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
     setFormState({
       ...EMPTY_FORM,
       numericId: maxNumericId + 1,
-      displayOrder: (poll?.candidates.length ?? 8) + 1,
+      displayOrder: (poll?.candidates.length ?? 4) + 1,
+      seededSampleVotes: 0,
     });
     setEditorOpen(true);
     setActionError(null);
@@ -224,6 +227,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
       previousPositionsText: c.previousPositions.join('\n'),
       achievementsText: c.achievements.join('\n'),
       displayOrder: c.displayOrder,
+      seededSampleVotes: c.seededVotes,
       isActive: c.isActive,
     });
     setEditorOpen(true);
@@ -294,6 +298,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           .map((s) => s.trim())
           .filter(Boolean),
         displayOrder: formState.displayOrder,
+        seededSampleVotes: formState.seededSampleVotes,
         isActive: formState.isActive,
       });
 
@@ -353,10 +358,13 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
   };
 
   const handleExportVotesCsv = () => {
-    const header = 'mobile_number,candidate_id,candidate_name,poll_id,submitted_at\n';
+    const header =
+      'contact_type,contact_value,otp_verified,candidate_id,candidate_name,poll_id,submitted_at\n';
     const lines = votes.map((v) =>
       [
-        v.mobileNumber,
+        v.contactType,
+        `"${v.contactValue.replace(/"/g, '""')}"`,
+        v.otpVerified ? 'true' : 'false',
         v.candidateId,
         `"${v.candidateName.replace(/"/g, '""')}"`,
         v.pollId,
@@ -369,14 +377,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${DEFAULT_POLL_ID}-submitted-votes.csv`;
+    a.download = `${DEFAULT_POLL_ID}-verified-votes.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   if (!authReady) {
     return (
-      <div className="max-w-md mx-auto px-4 py-16 text-center text-sm text-[#A6A9AD]/70">
+      <div className="max-w-md mx-auto px-4 py-16 text-center text-sm text-[#D5A66D]/85">
         Checking administrator authentication...
       </div>
     );
@@ -385,26 +393,26 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
   if (!user) {
     return (
       <section className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="border border-[#A6A9AD]/25 rounded-lg p-6 sm:p-8 bg-[#0B0B0D] space-y-5">
+        <div className="border border-[#D5A66D]/35 rounded-lg p-6 sm:p-8 bg-[#25445A] space-y-5">
           <div>
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#A6A9AD]/70">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#D5A66D]/85">
               <Lock className="w-4 h-4" aria-hidden="true" />
               <span>Protected Administrator Portal</span>
             </div>
-            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-[#A6A9AD]">
+            <h1 className="mt-2 font-display text-2xl sm:text-3xl font-semibold text-[#D5A66D]">
               Admin Dashboard
             </h1>
-            <p className="mt-2 text-xs sm:text-sm text-[#A6A9AD]/75 leading-relaxed">
-              Sign in with an authorized administrator Google account to view
-              submitted mobile numbers alongside candidate selections, manage
-              candidates, and update poll status.
+            <p className="mt-2 text-xs sm:text-sm text-[#D5A66D]/85 leading-relaxed">
+              Sign in with an authorized administrator Google account to review
+              OTP-verified vote records, manage the 4 UP CM candidates, and
+              update poll status.
             </p>
           </div>
 
           {authError && (
             <div
               role="alert"
-              className="p-3 rounded-md border border-[#A6A9AD]/45 bg-[#A6A9AD]/10 text-xs sm:text-sm text-[#A6A9AD]"
+              className="p-3 rounded-md border border-[#D5A66D]/55 bg-[#D5A66D]/12 text-xs sm:text-sm text-[#D5A66D]"
             >
               {authError}
             </div>
@@ -414,7 +422,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             type="button"
             onClick={() => void handleGoogleSignIn()}
             disabled={signingIn}
-            className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 disabled:opacity-50 transition-colors cursor-pointer"
+            className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {signingIn ? 'Signing In...' : 'Sign In with Google'}
           </button>
@@ -426,22 +434,22 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
   if (isAuthorized === false) {
     return (
       <section className="max-w-md mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="border border-[#A6A9AD]/25 rounded-lg p-6 sm:p-8 bg-[#0B0B0D] space-y-4">
-          <div className="text-xs font-mono uppercase tracking-widest text-[#A6A9AD]/70">
+        <div className="border border-[#D5A66D]/35 rounded-lg p-6 sm:p-8 bg-[#25445A] space-y-4">
+          <div className="text-xs font-mono uppercase tracking-widest text-[#D5A66D]/85">
             Access Restricted
           </div>
-          <h1 className="font-display text-2xl font-semibold text-[#A6A9AD]">
+          <h1 className="font-display text-2xl font-semibold text-[#D5A66D]">
             Administrator Permission Required
           </h1>
-          <p className="text-sm text-[#A6A9AD]/75 leading-relaxed">
-            Signed in as <span className="font-mono text-[#A6A9AD]">{user.email}</span>.
-            This account is not authorized to read submitted mobile numbers or
+          <p className="text-sm text-[#D5A66D]/85 leading-relaxed">
+            Signed in as <span className="font-mono text-[#D5A66D]">{user.email}</span>.
+            This account is not authorized to read protected voter records or
             manage the Uttar Pradesh 2027 poll.
           </p>
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="w-full min-h-[44px] px-5 py-2.5 rounded-md border border-[#A6A9AD]/35 text-sm font-semibold text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
+            className="w-full min-h-[44px] px-5 py-2.5 rounded-md border border-[#D5A66D]/45 text-sm font-semibold text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer"
           >
             Sign Out
           </button>
@@ -453,12 +461,12 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-8">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#A6A9AD]/15">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#D5A66D]/25">
         <div>
-          <div className="font-mono text-xs uppercase tracking-widest text-[#A6A9AD]/65">
+          <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
             Signed in as {user.email}
           </div>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#A6A9AD]">
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-semibold text-[#D5A66D]">
             UP 2027 Poll Administration
           </h1>
         </div>
@@ -468,7 +476,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             type="button"
             onClick={() => void loadAdminRecords()}
             disabled={loadingData}
-            className="min-h-[40px] px-3.5 py-2 rounded-md border border-[#A6A9AD]/30 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-md border border-[#D5A66D]/40 text-xs sm:text-sm text-[#D5A66D] hover:border-[#D5A66D] inline-flex items-center gap-2 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Refresh</span>
@@ -476,7 +484,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="min-h-[40px] px-4 py-2 rounded-md border border-[#A6A9AD]/30 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-md border border-[#D5A66D]/40 text-xs sm:text-sm text-[#D5A66D] hover:border-[#D5A66D] inline-flex items-center gap-2 cursor-pointer"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
             <span>Sign Out</span>
@@ -486,64 +494,83 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
 
       {/* Firestore Seed Prompt when candidates aren't stored as docs yet */}
       {poll && !poll.seededInFirestore && (
-        <div className="p-4 rounded-lg border border-[#A6A9AD]/30 bg-[#A6A9AD]/[0.04] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-xs sm:text-sm text-[#A6A9AD]/85">
-            Default Uttar Pradesh 2027 candidates are active. Persist the poll
-            configuration and 8 candidate profiles into Firestore to customize
+        <div className="p-4 rounded-lg border border-[#D5A66D]/40 bg-[#D5A66D]/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm text-[#D5A66D]/90">
+            Default 4 Uttar Pradesh CM candidates are active. Persist the poll
+            configuration and 4 CM candidate profiles into Firestore to customize
             or toggle candidates.
           </p>
           <button
             type="button"
             onClick={() => void handleSeedPoll()}
             disabled={seeding}
-            className="min-h-[40px] px-4 py-2 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-md bg-[#D5A66D] text-[#25445A] text-xs sm:text-sm font-semibold whitespace-nowrap cursor-pointer"
           >
-            {seeding ? 'Initializing...' : 'Initialize Poll in Firestore'}
+            {seeding ? 'Initializing...' : 'Initialize 4 CM Candidates in Firestore'}
           </button>
         </div>
       )}
 
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-            Submitted Votes (Aggregated)
+        <div className="p-4 rounded-lg border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05]">
+          <div className="text-xs font-mono uppercase text-[#D5A66D]/80">
+            Genuine Verified Votes
           </div>
-          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
+          <div
+            data-testid="admin-verified-votes-kpi"
+            className="mt-1 text-2xl font-mono font-semibold text-[#D5A66D] tabular-nums"
+          >
+            {(poll?.totalVerifiedVotes ?? 0).toLocaleString('en-IN')}
+          </div>
+          <div className="mt-1 text-[11px] font-mono text-[#D5A66D]/75">
+            {votes.length.toLocaleString('en-IN')} contact records
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05]">
+          <div className="text-xs font-mono uppercase text-[#D5A66D]/80">
+            Seeded Sample Votes
+          </div>
+          <div
+            data-testid="admin-seeded-votes-kpi"
+            className="mt-1 text-2xl font-mono font-semibold text-[#D5A66D] tabular-nums"
+          >
+            {(poll?.totalSeededVotes ?? 0).toLocaleString('en-IN')}
+          </div>
+          <div className="mt-1 text-[11px] font-mono text-[#D5A66D]/75">
+            Initial testing baseline
+          </div>
+        </div>
+
+        <div className="p-4 rounded-lg border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05]">
+          <div className="text-xs font-mono uppercase text-[#D5A66D]/80">
+            Displayed Total Votes
+          </div>
+          <div className="mt-1 text-2xl font-mono font-semibold text-[#D5A66D] tabular-nums">
             {(poll?.totalVotes ?? 0).toLocaleString('en-IN')}
           </div>
-        </div>
-
-        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-            Individual Vote Records
-          </div>
-          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
-            {votes.length.toLocaleString('en-IN')}
+          <div className="mt-1 text-[11px] font-mono text-[#D5A66D]/75">
+            Seeded + Genuine Verified
           </div>
         </div>
 
-        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
+        <div className="p-4 rounded-lg border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05]">
+          <div className="text-xs font-mono uppercase text-[#D5A66D]/80">
             Poll Status
           </div>
-          <div className="mt-1 text-2xl font-display font-semibold text-[#A6A9AD]">
+          <div className="mt-1 text-2xl font-display font-semibold text-[#D5A66D]">
             {poll?.settings.isOpen ?? true ? 'Open' : 'Closed'}
           </div>
-        </div>
-
-        <div className="p-4 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
-          <div className="text-xs font-mono uppercase text-[#A6A9AD]/65">
-            Contact Messages
-          </div>
-          <div className="mt-1 text-2xl font-mono font-semibold text-[#A6A9AD] tabular-nums">
-            {contactMessages.length}
+          <div className="mt-1 text-[11px] font-mono text-[#D5A66D]/75">
+            {contactMessages.length} inbox{' '}
+            {contactMessages.length === 1 ? 'message' : 'messages'}
           </div>
         </div>
       </div>
 
       {actionBanner && (
-        <div className="p-3.5 rounded-md border border-[#A6A9AD]/40 bg-[#A6A9AD]/10 text-sm text-[#A6A9AD] flex items-center gap-2">
+        <div className="p-3.5 rounded-md border border-[#D5A66D]/50 bg-[#D5A66D]/12 text-sm text-[#D5A66D] flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{actionBanner}</span>
         </div>
@@ -552,7 +579,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
       {actionError && (
         <div
           role="alert"
-          className="p-3.5 rounded-md border border-[#A6A9AD]/55 bg-[#A6A9AD]/15 text-sm text-[#A6A9AD]"
+          className="p-3.5 rounded-md border border-[#D5A66D]/60 bg-[#D5A66D]/15 text-sm text-[#D5A66D]"
         >
           {actionError}
         </div>
@@ -560,11 +587,11 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
 
       {/* Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex flex-wrap p-1 rounded-md border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03]">
+        <div className="inline-flex flex-wrap p-1 rounded-md border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05]">
           {(
             [
               ['votes', 'Submitted Votes'],
-              ['candidates', 'Candidates'],
+              ['candidates', 'CM Candidates'],
               ['settings', 'Poll Settings'],
               ['inbox', 'Inbox'],
             ] as const
@@ -575,8 +602,8 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
               onClick={() => setActiveTab(id)}
               className={`px-4 py-2 rounded text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === id
-                  ? 'bg-[#A6A9AD] text-[#0B0B0D] font-semibold'
-                  : 'text-[#A6A9AD]/75 hover:text-[#A6A9AD]'
+                  ? 'bg-[#D5A66D] text-[#25445A] font-semibold'
+                  : 'text-[#D5A66D]/85 hover:text-[#D5A66D]'
               }`}
             >
               {label}
@@ -588,7 +615,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           <button
             type="button"
             onClick={openNewCandidateEditor}
-            className="min-h-[42px] px-4 py-2 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-xs sm:text-sm font-semibold hover:bg-[#A6A9AD]/90 inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-md bg-[#D5A66D] text-[#25445A] text-xs sm:text-sm font-semibold hover:bg-[#D5A66D]/90 inline-flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add Candidate</span>
@@ -599,7 +626,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           <button
             type="button"
             onClick={handleExportVotesCsv}
-            className="min-h-[42px] px-4 py-2 rounded-md border border-[#A6A9AD]/35 text-xs sm:text-sm font-medium text-[#A6A9AD] hover:border-[#A6A9AD] inline-flex items-center gap-2 cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-md border border-[#D5A66D]/45 text-xs sm:text-sm font-medium text-[#D5A66D] hover:border-[#D5A66D] inline-flex items-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span>Export CSV</span>
@@ -607,43 +634,42 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
         )}
       </div>
 
-      {/* Tab 1: Protected Submitted Mobile Numbers & Votes */}
+      {/* Tab 1: Protected Verified Contacts & Votes */}
       {activeTab === 'votes' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#A6A9AD]/70">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#D5A66D]/85">
             <p>
-              Protected administrator ledger showing submitted 10-digit Indian
-              mobile numbers alongside selected candidates. Mobile ownership is
-              not OTP-verified; records represent submitted numbers and votes.
+              Protected administrator ledger showing OTP-verified mobile numbers
+              and email addresses alongside selected UP CM candidates.
             </p>
           </div>
 
-          <div className="overflow-x-auto border border-[#A6A9AD]/20 rounded-lg">
+          <div className="overflow-x-auto border border-[#D5A66D]/30 rounded-lg">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-[#A6A9AD]/15 text-xs font-mono uppercase text-[#A6A9AD]/65">
-                  <th className="py-3 px-4">Submitted Mobile</th>
+                <tr className="border-b border-[#D5A66D]/25 text-xs font-mono uppercase text-[#D5A66D]/80">
+                  <th className="py-3 px-4">Channel</th>
+                  <th className="py-3 px-4">Verified Contact</th>
                   <th className="py-3 px-4">Selected Candidate</th>
-                  <th className="py-3 px-4">Candidate ID</th>
-                  <th className="py-3 px-4">Poll ID</th>
+                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Submitted At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#A6A9AD]/12">
+              <tbody className="divide-y divide-[#D5A66D]/20">
                 {loadingData ? (
                   <tr>
                     <td
                       colSpan={5}
-                      className="py-8 px-4 text-center text-sm text-[#A6A9AD]/65"
+                      className="py-8 px-4 text-center text-sm text-[#D5A66D]/80"
                     >
-                      Loading submitted vote records...
+                      Loading vote records...
                     </td>
                   </tr>
                 ) : votes.length === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
-                      className="py-8 px-4 text-center text-sm text-[#A6A9AD]/65"
+                      className="py-8 px-4 text-center text-sm text-[#D5A66D]/80"
                     >
                       No votes have been submitted in this poll yet.
                     </td>
@@ -651,22 +677,24 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 ) : (
                   votes.map((v) => (
                     <tr
-                      key={v.mobileNumber}
-                      className="hover:bg-[#A6A9AD]/[0.02]"
+                      key={v.voterKey}
+                      className="hover:bg-[#D5A66D]/[0.05]"
                     >
-                      <td className="py-3 px-4 font-mono tabular-nums text-[#A6A9AD]">
-                        +91 {v.mobileNumber}
+                      <td className="py-3 px-4 font-mono text-xs uppercase text-[#D5A66D]/85">
+                        {v.contactType}
                       </td>
-                      <td className="py-3 px-4 text-[#A6A9AD]">
+                      <td className="py-3 px-4 font-mono tabular-nums text-[#D5A66D]">
+                        {v.contactType === 'mobile'
+                          ? `+91 ${v.contactValue}`
+                          : v.contactValue}
+                      </td>
+                      <td className="py-3 px-4 text-[#D5A66D]">
                         {v.candidateName}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-[#A6A9AD]/75">
-                        #{v.candidateId}
+                      <td className="py-3 px-4 font-mono text-xs text-[#D5A66D]/90">
+                        {v.otpVerified ? 'OTP Verified' : 'Legacy Record'}
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs text-[#A6A9AD]/75">
-                        {v.pollId}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono text-xs text-[#A6A9AD]/70 tabular-nums">
+                      <td className="py-3 px-4 text-right font-mono text-xs text-[#D5A66D]/85 tabular-nums">
                         {v.submittedAt
                           ? new Date(v.submittedAt).toLocaleString('en-IN')
                           : 'Pending'}
@@ -686,10 +714,10 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           {editorOpen && (
             <form
               onSubmit={handleSaveCandidate}
-              className="p-5 sm:p-6 rounded-lg border border-[#A6A9AD]/30 bg-[#A6A9AD]/[0.03] space-y-4"
+              className="p-5 sm:p-6 rounded-lg border border-[#D5A66D]/35 bg-[#D5A66D]/[0.05] space-y-4"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-[#A6A9AD]/15">
-                <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#D5A66D]/25">
+                <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
                   {formState.candidateId
                     ? `Edit ${formState.name}`
                     : 'Add New Candidate'}
@@ -697,7 +725,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="text-xs font-mono text-[#A6A9AD]/70 hover:text-[#A6A9AD] cursor-pointer"
+                  className="text-xs font-mono text-[#D5A66D]/85 hover:text-[#D5A66D] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -707,7 +735,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 <div>
                   <label
                     htmlFor="cand-name"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Full Name
                   </label>
@@ -719,14 +747,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                     onChange={(e) =>
                       setFormState((p) => ({ ...p, name: e.target.value }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-party"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Political Party
                   </label>
@@ -738,14 +766,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                     onChange={(e) =>
                       setFormState((p) => ({ ...p, party: e.target.value }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-party-short"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Party Acronym
                   </label>
@@ -757,14 +785,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                     onChange={(e) =>
                       setFormState((p) => ({ ...p, partyShort: e.target.value }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-constituency"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Constituency / Base
                   </label>
@@ -778,14 +806,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                         constituency: e.target.value,
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-order"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Tie-Break Order
                   </label>
@@ -800,12 +828,35 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                         displayOrder: Number(e.target.value),
                       }))
                     }
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm font-mono text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm font-mono text-[#D5A66D]"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cand-seeded-votes"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
+                  >
+                    Seeded Sample Baseline Votes
+                  </label>
+                  <input
+                    id="cand-seeded-votes"
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    value={formState.seededSampleVotes}
+                    onChange={(e) =>
+                      setFormState((p) => ({
+                        ...p,
+                        seededSampleVotes: Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm font-mono text-[#D5A66D]"
                   />
                 </div>
 
                 <div className="flex items-end pb-2">
-                  <label className="inline-flex items-center gap-2 text-sm text-[#A6A9AD] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-sm text-[#D5A66D] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={formState.isActive}
@@ -815,7 +866,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                           isActive: e.target.checked,
                         }))
                       }
-                      className="w-4 h-4 accent-[#A6A9AD]"
+                      className="w-4 h-4 accent-[#D5A66D]"
                     />
                     <span>Visible on Public Poll</span>
                   </label>
@@ -826,7 +877,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 <div>
                   <label
                     htmlFor="cand-photo-url"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Photograph URL or Uploaded Path
                   </label>
@@ -839,20 +890,20 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                       setFormState((p) => ({ ...p, photoUrl: e.target.value }))
                     }
                     placeholder="/uploads/... or https://..."
-                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm font-mono text-[#A6A9AD]"
+                    className="w-full min-h-[42px] px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm font-mono text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-photo-file"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Or Upload Portrait (PNG / JPEG / WebP, max 2 MB)
                   </label>
                   <label
                     htmlFor="cand-photo-file"
-                    className="min-h-[42px] px-3 py-2 rounded-md border border-[#A6A9AD]/35 text-xs sm:text-sm text-[#A6A9AD] hover:border-[#A6A9AD] flex items-center gap-2 cursor-pointer"
+                    className="min-h-[42px] px-3 py-2 rounded-md border border-[#D5A66D]/45 text-xs sm:text-sm text-[#D5A66D] hover:border-[#D5A66D] flex items-center gap-2 cursor-pointer"
                   >
                     <Upload className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -872,7 +923,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
               <div>
                 <label
                   htmlFor="cand-short-bio"
-                  className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                  className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                 >
                   Short Biography
                 </label>
@@ -884,14 +935,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                   onChange={(e) =>
                     setFormState((p) => ({ ...p, shortBio: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                  className="w-full px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="cand-background"
-                  className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                  className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                 >
                   Political Background
                 </label>
@@ -906,7 +957,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                       politicalBackground: e.target.value,
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                  className="w-full px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                 />
               </div>
 
@@ -914,7 +965,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 <div>
                   <label
                     htmlFor="cand-positions"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Previous Political Positions (one per line)
                   </label>
@@ -928,14 +979,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                         previousPositionsText: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="cand-achievements"
-                    className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1"
+                    className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1"
                   >
                     Documented Public Record (one per line)
                   </label>
@@ -949,7 +1000,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                         achievementsText: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+                    className="w-full px-3 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
                   />
                 </div>
               </div>
@@ -958,14 +1009,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="min-h-[42px] px-4 py-2 rounded-md border border-[#A6A9AD]/30 text-sm text-[#A6A9AD] cursor-pointer"
+                  className="min-h-[42px] px-4 py-2 rounded-md border border-[#D5A66D]/40 text-sm text-[#D5A66D] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCandidate}
-                  className="min-h-[42px] px-6 py-2 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 cursor-pointer"
+                  className="min-h-[42px] px-6 py-2 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 cursor-pointer"
                 >
                   {savingCandidate ? 'Saving...' : 'Save Candidate'}
                 </button>
@@ -973,21 +1024,23 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
             </form>
           )}
 
-          <div className="overflow-x-auto border border-[#A6A9AD]/20 rounded-lg">
+          <div className="overflow-x-auto border border-[#D5A66D]/30 rounded-lg">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-[#A6A9AD]/15 text-xs font-mono uppercase text-[#A6A9AD]/65">
+                <tr className="border-b border-[#D5A66D]/25 text-xs font-mono uppercase text-[#D5A66D]/80">
                   <th className="py-3 px-4">Candidate</th>
                   <th className="py-3 px-4">Party</th>
-                  <th className="py-3 px-4 text-right">Votes</th>
+                  <th className="py-3 px-4 text-right">Seeded Sample</th>
+                  <th className="py-3 px-4 text-right">Genuine Verified</th>
+                  <th className="py-3 px-4 text-right">Total Displayed</th>
                   <th className="py-3 px-4 text-right">Share</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#A6A9AD]/12">
+              <tbody className="divide-y divide-[#D5A66D]/20">
                 {poll.candidates.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#A6A9AD]/[0.02]">
+                  <tr key={c.id} className="hover:bg-[#D5A66D]/[0.05]">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <CandidateAvatar
@@ -995,12 +1048,18 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                           name={c.name}
                           sizeClass="w-10 h-10"
                         />
-                        <span className="font-medium text-[#A6A9AD]">
+                        <span className="font-medium text-[#D5A66D]">
                           {c.name}
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-[#A6A9AD]/75">{c.party}</td>
+                    <td className="py-3 px-4 text-[#D5A66D]/85">{c.party}</td>
+                    <td className="py-3 px-4 text-right font-mono text-[#D5A66D]/85 tabular-nums">
+                      {c.seededVotes.toLocaleString('en-IN')}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-semibold text-[#D5A66D] tabular-nums">
+                      {c.verifiedVotes.toLocaleString('en-IN')}
+                    </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums">
                       {c.votes.toLocaleString('en-IN')}
                     </td>
@@ -1016,7 +1075,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                           type="button"
                           onClick={() => openEditCandidateEditor(c)}
                           aria-label={`Edit ${c.name}`}
-                          className="p-2 rounded border border-[#A6A9AD]/25 text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
+                          className="p-2 rounded border border-[#D5A66D]/35 text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -1028,7 +1087,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
                               ? `Deactivate ${c.name}`
                               : `Activate ${c.name}`
                           }
-                          className="p-2 rounded border border-[#A6A9AD]/25 text-[#A6A9AD] hover:border-[#A6A9AD] cursor-pointer"
+                          className="p-2 rounded border border-[#D5A66D]/35 text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer"
                         >
                           {c.isActive ? (
                             <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1050,10 +1109,10 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
       {activeTab === 'settings' && (
         <form
           onSubmit={handleSaveSettings}
-          className="max-w-2xl p-6 rounded-lg border border-[#A6A9AD]/20 bg-[#A6A9AD]/[0.03] space-y-5"
+          className="max-w-2xl p-6 rounded-lg border border-[#D5A66D]/30 bg-[#D5A66D]/[0.05] space-y-5"
         >
-          <div className="pb-3 border-b border-[#A6A9AD]/15">
-            <h2 className="font-display text-xl font-semibold text-[#A6A9AD]">
+          <div className="pb-3 border-b border-[#D5A66D]/25">
+            <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
               Poll Configuration &amp; Status
             </h2>
           </div>
@@ -1061,7 +1120,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           <div>
             <label
               htmlFor="poll-title-input"
-              className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1.5"
+              className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1.5"
             >
               Homepage Heading
             </label>
@@ -1071,14 +1130,14 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
               required
               value={settingsTitle}
               onChange={(e) => setSettingsTitle(e.target.value)}
-              className="w-full min-h-[42px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
             />
           </div>
 
           <div>
             <label
               htmlFor="poll-subtitle-input"
-              className="block text-xs font-mono uppercase text-[#A6A9AD]/75 mb-1.5"
+              className="block text-xs font-mono uppercase text-[#D5A66D]/85 mb-1.5"
             >
               Homepage Subtitle
             </label>
@@ -1088,17 +1147,17 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
               required
               value={settingsSubtitle}
               onChange={(e) => setSettingsSubtitle(e.target.value)}
-              className="w-full min-h-[42px] px-3.5 py-2 rounded-md bg-[#0B0B0D] border border-[#A6A9AD]/30 text-sm text-[#A6A9AD]"
+              className="w-full min-h-[42px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-sm text-[#D5A66D]"
             />
           </div>
 
           <div className="pt-1">
-            <label className="inline-flex items-center gap-2.5 text-sm text-[#A6A9AD] cursor-pointer">
+            <label className="inline-flex items-center gap-2.5 text-sm text-[#D5A66D] cursor-pointer">
               <input
                 type="checkbox"
                 checked={settingsOpen}
                 onChange={(e) => setSettingsOpen(e.target.checked)}
-                className="w-4 h-4 accent-[#A6A9AD]"
+                className="w-4 h-4 accent-[#D5A66D]"
               />
               <span>Voting Open to Public</span>
             </label>
@@ -1107,7 +1166,7 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
           <button
             type="submit"
             disabled={savingSettings}
-            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 cursor-pointer"
           >
             {savingSettings ? 'Saving Settings...' : 'Save Poll Settings'}
           </button>
@@ -1116,35 +1175,35 @@ export function AdminDashboard({ onPollChanged }: AdminDashboardProps) {
 
       {/* Tab 4: Contact Us Inbox */}
       {activeTab === 'inbox' && (
-        <div className="border border-[#A6A9AD]/20 rounded-lg p-5 space-y-4">
-          <div className="pb-3 border-b border-[#A6A9AD]/15">
-            <h2 className="font-display text-lg font-semibold text-[#A6A9AD]">
+        <div className="border border-[#D5A66D]/30 rounded-lg p-5 space-y-4">
+          <div className="pb-3 border-b border-[#D5A66D]/25">
+            <h2 className="font-display text-lg font-semibold text-[#D5A66D]">
               Contact Us Inbox
             </h2>
           </div>
 
           {contactMessages.length === 0 ? (
-            <p className="text-sm text-[#A6A9AD]/65">
+            <p className="text-sm text-[#D5A66D]/80">
               No visitor messages received yet.
             </p>
           ) : (
-            <ul className="divide-y divide-[#A6A9AD]/12 max-h-96 overflow-y-auto text-xs sm:text-sm">
+            <ul className="divide-y divide-[#D5A66D]/20 max-h-96 overflow-y-auto text-xs sm:text-sm">
               {contactMessages.map((msg) => (
                 <li key={msg.id} className="py-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#A6A9AD]">
+                    <span className="font-semibold text-[#D5A66D]">
                       {msg.subject}
                     </span>
-                    <span className="font-mono text-xs text-[#A6A9AD]/55">
+                    <span className="font-mono text-xs text-[#D5A66D]/75">
                       {msg.createdAt
                         ? new Date(msg.createdAt).toLocaleDateString('en-IN')
                         : ''}
                     </span>
                   </div>
-                  <div className="text-xs text-[#A6A9AD]/65">
+                  <div className="text-xs text-[#D5A66D]/80">
                     {msg.name} · {msg.email}
                   </div>
-                  <p className="text-[#A6A9AD]/80 pt-1">{msg.message}</p>
+                  <p className="text-[#D5A66D]/90 pt-1">{msg.message}</p>
                 </li>
               ))}
             </ul>

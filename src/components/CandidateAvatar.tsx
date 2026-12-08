@@ -19,14 +19,14 @@ export function CandidateAvatar({
   src,
   name,
   sizeClass,
-  ringClass = 'border border-[#A6A9AD]/25',
+  ringClass = 'border border-[#D5A66D]/35',
 }: CandidateAvatarProps) {
   const [failed, setFailed] = useState(false);
 
   if (failed || !src) {
     return (
       <div
-        className={`${sizeClass} ${ringClass} rounded-full bg-[#A6A9AD]/10 text-[#A6A9AD] flex items-center justify-center font-display font-semibold tracking-wider select-none overflow-hidden shrink-0`}
+        className={`${sizeClass} ${ringClass} rounded-full bg-[#D5A66D]/15 text-[#D5A66D] flex items-center justify-center font-display font-semibold tracking-wider select-none overflow-hidden shrink-0`}
         aria-label={name}
       >
         <span className="text-xl sm:text-2xl">{getInitials(name)}</span>
@@ -36,7 +36,7 @@ export function CandidateAvatar({
 
   return (
     <div
-      className={`${sizeClass} ${ringClass} rounded-full bg-[#0B0B0D] overflow-hidden shrink-0`}
+      className={`${sizeClass} ${ringClass} rounded-full bg-[#25445A] overflow-hidden shrink-0`}
     >
       <img
         src={src}

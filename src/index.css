@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --color-matte-black: #0B0B0D;
-  --color-smoke-gray: #A6A9AD;
+  --color-steel-blue: #25445A;
+  --color-copper: #D5A66D;
   --font-display: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -10,20 +10,20 @@
 
 @layer base {
   html {
-    background-color: #0B0B0D;
-    color: #A6A9AD;
+    background-color: #25445A;
+    color: #D5A66D;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #0B0B0D;
-    color: #A6A9AD;
+    background-color: #25445A;
+    color: #D5A66D;
     overflow-x: hidden;
   }
 
   :focus-visible {
-    outline: 2px solid #A6A9AD;
+    outline: 2px solid #D5A66D;
     outline-offset: 2px;
   }
 }

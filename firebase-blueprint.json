@@ -33,7 +33,7 @@
     },
     "Candidate": {
       "title": "Candidate",
-      "description": "Public candidate profile and leadership record displayed in the poll.",
+      "description": "Public UP Chief Minister candidate profile displayed in the poll.",
       "type": "object",
       "properties": {
         "candidateId": {
@@ -103,6 +103,9 @@
         "displayOrder": {
           "type": "integer"
         },
+        "seededSampleVotes": {
+          "type": "integer"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -124,6 +127,7 @@
         "constituency",
         "isActive",
         "displayOrder",
+        "seededSampleVotes",
         "updatedAt"
       ]
     },
@@ -162,14 +166,33 @@
     },
     "VoteRecord": {
       "title": "VoteRecord",
-      "description": "Protected individual submitted vote storing normalized 10-digit Indian mobile number, candidate selection, poll ID, and timestamp. Readable only by authorized administrators.",
+      "description": "Protected individual OTP-verified vote storing contact type, normalized mobile or email contact, candidate selection, poll ID, OTP proof ID, and server timestamp. Readable only by authorized administrators.",
       "type": "object",
       "properties": {
-        "mobileNumber": {
+        "voterKey": {
           "type": "string",
           "minLength": 10,
-          "maxLength": 10,
-          "pattern": "^[6-9][0-9]{9}$"
+          "maxLength": 64,
+          "pattern": "^([6-9][0-9]{9}|e_[a-f0-9]{48})$"
+        },
+        "contactType": {
+          "type": "string",
+          "enum": ["mobile", "email"]
+        },
+        "contactValue": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "mobileNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "emailAddress": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
         },
         "candidateId": {
           "type": "string",
@@ -194,17 +217,32 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_-]+$"
         },
+        "otpVerified": {
+          "type": "boolean"
+        },
+        "otpProofId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
         "submittedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
       "required": [
+        "voterKey",
+        "contactType",
+        "contactValue",
         "mobileNumber",
+        "emailAddress",
         "candidateId",
         "candidateName",
         "pollId",
         "ballotId",
+        "otpVerified",
+        "otpProofId",
         "submittedAt"
       ]
     },
@@ -231,18 +269,18 @@
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_-]+$"
         },
-        "mobileNumber": {
+        "voterKey": {
           "type": "string",
           "minLength": 10,
-          "maxLength": 10,
-          "pattern": "^[6-9][0-9]{9}$"
+          "maxLength": 64,
+          "pattern": "^([6-9][0-9]{9}|e_[a-f0-9]{48})$"
         },
         "submittedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["ballotId", "pollId", "candidateId", "mobileNumber", "submittedAt"]
+      "required": ["ballotId", "pollId", "candidateId", "voterKey", "submittedAt"]
     },
     "ContactMessage": {
       "title": "ContactMessage",
@@ -307,15 +345,15 @@
     },
     "/polls/{pollId}/candidates/{candidateId}": {
       "schema": { "$ref": "#/entities/Candidate" },
-      "description": "Public candidate profiles for each poll."
+      "description": "Public UP CM candidate profiles for each poll."
     },
     "/polls/{pollId}/tallies/{candidateId}": {
       "schema": { "$ref": "#/entities/CandidateTally" },
       "description": "Public aggregated candidate vote counts with zero PII."
     },
-    "/polls/{pollId}/votes/{mobileNumber}": {
+    "/polls/{pollId}/votes/{voterKey}": {
       "schema": { "$ref": "#/entities/VoteRecord" },
-      "description": "Protected submitted vote records keyed by normalized 10-digit Indian mobile number, readable only by administrators."
+      "description": "Protected OTP-verified vote records keyed by normalized 10-digit Indian mobile number or deterministic email hash, readable only by administrators."
     },
     "/polls/{pollId}/ballots/{ballotId}": {
       "schema": { "$ref": "#/entities/BallotLock" },

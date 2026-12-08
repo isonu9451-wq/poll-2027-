@@ -11,6 +11,7 @@ export interface SeedCandidate {
   achievements: string[];
   constituency: string;
   displayOrder: number;
+  seededSampleVotes: number;
 }
 
 export const INITIAL_UP_CANDIDATES: SeedCandidate[] = [
@@ -38,6 +39,7 @@ export const INITIAL_UP_CANDIDATES: SeedCandidate[] = [
     ],
     constituency: 'Gorakhpur Urban',
     displayOrder: 1,
+    seededSampleVotes: 35000,
   },
   {
     slug: 'akhilesh-yadav',
@@ -63,6 +65,7 @@ export const INITIAL_UP_CANDIDATES: SeedCandidate[] = [
     ],
     constituency: 'Kannauj',
     displayOrder: 2,
+    seededSampleVotes: 45000,
   },
   {
     slug: 'mayawati',
@@ -88,30 +91,7 @@ export const INITIAL_UP_CANDIDATES: SeedCandidate[] = [
     ],
     constituency: 'Statewide Leadership',
     displayOrder: 3,
-  },
-  {
-    slug: 'priyanka-gandhi-vadra',
-    name: 'Priyanka Gandhi Vadra',
-    party: 'Indian National Congress',
-    partyShort: 'INC',
-    photoUrl: '/candidates/priyanka-gandhi-vadra.jpg',
-    photoAttribution: 'Wikimedia Commons (Priyanka_Gandhi_Vadra_(7).jpg)',
-    shortBio:
-      'Member of Parliament in the Lok Sabha and All India Congress Committee (AICC) General Secretary with extensive organizational oversight in Uttar Pradesh.',
-    politicalBackground:
-      'Appointed AICC General Secretary in charge of eastern Uttar Pradesh in 2019 and subsequently all of Uttar Pradesh until 2023; elected to the Lok Sabha from Wayanad in 2024.',
-    previousPositions: [
-      'Member of Parliament, Lok Sabha (2024–present)',
-      'AICC General Secretary In-Charge, Uttar Pradesh (2019–2023)',
-      'Campaign Manager for Raebareli and Amethi parliamentary constituencies',
-    ],
-    achievements: [
-      'Spearheaded the "Ladki Hoon, Lad Sakti Hoon" women-focused political campaign in UP (2022)',
-      'Rebuilt grassroots organizational committees across Uttar Pradesh districts',
-      'Coordinated alliance negotiations in Uttar Pradesh for the 2024 general election',
-    ],
-    constituency: 'National & UP Organization',
-    displayOrder: 4,
+    seededSampleVotes: 10000,
   },
   {
     slug: 'chandrashekhar-azad',
@@ -135,79 +115,16 @@ export const INITIAL_UP_CANDIDATES: SeedCandidate[] = [
       'Expanded Azad Samaj Party organizational presence across Uttar Pradesh assemblies',
     ],
     constituency: 'Nagina',
-    displayOrder: 5,
-  },
-  {
-    slug: 'keshav-prasad-maurya',
-    name: 'Keshav Prasad Maurya',
-    party: 'Bharatiya Janata Party (BJP)',
-    partyShort: 'BJP',
-    photoUrl: '/candidates/keshav-prasad-maurya.jpg',
-    photoAttribution: 'Wikimedia Commons (GODL-India)',
-    shortBio:
-      'Deputy Chief Minister of Uttar Pradesh and senior BJP leader overseeing Rural Development and Panchayati Raj portfolios.',
-    politicalBackground:
-      'Former BJP Uttar Pradesh State President (2016–2017) who led the party organizational campaign during the 2017 assembly elections, after serving as Lok Sabha MP from Phulpur (2014–2017).',
-    previousPositions: [
-      'Deputy Chief Minister of Uttar Pradesh (2017–present)',
-      'Member of Legislative Council, Uttar Pradesh (2017–present)',
-      'President, BJP Uttar Pradesh (2016–2017)',
-      'Member of Parliament, Lok Sabha — Phulpur (2014–2017)',
-    ],
-    achievements: [
-      'Oversaw state Public Works Department (PWD) road connectivity expansion (2017–2022)',
-      'Directed rural livelihoods and panchayat infrastructure programs as Rural Development Minister',
-      'Played a key organizational role in BJP’s 2017 Uttar Pradesh assembly victory',
-    ],
-    constituency: 'Prayagraj Region',
-    displayOrder: 6,
-  },
-  {
-    slug: 'brajesh-pathak',
-    name: 'Brajesh Pathak',
-    party: 'Bharatiya Janata Party (BJP)',
-    partyShort: 'BJP',
-    photoUrl: '/candidates/brajesh-pathak.jpg',
-    photoAttribution: 'Wikimedia Commons (Brajesh_Pathak.jpg)',
-    shortBio:
-      'Deputy Chief Minister of Uttar Pradesh holding Health and Medical Education portfolios, and MLA from Lucknow Cantonment.',
-    politicalBackground:
-      'Former Lok Sabha MP from Unnao (2004–2009) and Rajya Sabha MP (2008–2014); elected to the UP Legislative Assembly from Lucknow Central (2017) and Lucknow Cantonment (2022).',
-    previousPositions: [
-      'Deputy Chief Minister of Uttar Pradesh (2022–present)',
-      'Cabinet Minister for Law & Justice, UP (2017–2022)',
-      'Member of Legislative Assembly — Lucknow Cantonment (2022–present)',
-      'Member of Parliament — Rajya Sabha & Lok Sabha (Unnao)',
-    ],
-    achievements: [
-      'Oversaw medical college expansion and district hospital capacity upgrades across Uttar Pradesh',
-      'Managed legislative and judicial administration modernization as Law Minister (2017–2022)',
-      'Represented urban Lucknow constituencies in consecutive state assembly terms',
-    ],
-    constituency: 'Lucknow Cantonment',
-    displayOrder: 7,
-  },
-  {
-    slug: 'aradhana-mishra',
-    name: 'Aradhana Mishra',
-    party: 'Indian National Congress',
-    partyShort: 'INC',
-    photoUrl: '/candidates/aradhana-mishra.png',
-    photoAttribution: 'Wikimedia Commons (Aradhana_Misra.png)',
-    shortBio:
-      'Congress Legislature Party (CLP) Leader in the Uttar Pradesh Legislative Assembly and three-term MLA from Rampur Khas.',
-    politicalBackground:
-      'Elected continuously from the Rampur Khas assembly constituency in Pratapgarh district since 2014; currently leads the Indian National Congress legislative wing in the UP Vidhan Sabha.',
-    previousPositions: [
-      'Leader, Congress Legislature Party — UP Assembly (2019–present)',
-      'Member of Legislative Assembly — Rampur Khas (2014–present)',
-    ],
-    achievements: [
-      'Three-term elected legislator representing Rampur Khas in Pratapgarh district',
-      'Leads opposition legislative debates on rural welfare, agriculture, and governance in the UP Assembly',
-      'Key parliamentary voice for the Indian National Congress inside the state legislature',
-    ],
-    constituency: 'Rampur Khas',
-    displayOrder: 8,
+    displayOrder: 4,
+    seededSampleVotes: 10000,
   },
 ];
+
+export const ALLOWED_CM_CANDIDATE_SLUGS = new Set(
+  INITIAL_UP_CANDIDATES.map((c) => c.slug),
+);
+
+export const INITIAL_SEEDED_VOTES_BY_SLUG: Record<string, number> = Object.fromEntries(
+  INITIAL_UP_CANDIDATES.map((c) => [c.slug, c.seededSampleVotes]),
+);
+

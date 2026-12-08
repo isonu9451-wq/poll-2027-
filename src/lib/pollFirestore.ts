@@ -15,9 +15,12 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { INITIAL_UP_CANDIDATES } from '../shared/candidatesSeed';
 import {
-  buildVoteSubmissionPayload,
+  ALLOWED_CM_CANDIDATE_SLUGS,
+  INITIAL_SEEDED_VOTES_BY_SLUG,
+  INITIAL_UP_CANDIDATES,
+} from '../shared/candidatesSeed';
+import {
   calculateCandidateRankings,
   DEFAULT_POLL_ID,
   isValidImageUrlOrPath,
@@ -25,6 +28,7 @@ import {
   type CandidateRecord,
   type PollResponse,
   type PollSettings,
+  type VoterContactType,
 } from '../shared/pollLogic';
 import {
   buildFirestoreErrorInfo,
@@ -40,11 +44,23 @@ export class VoteUserError extends Error {
   }
 }
 
+export interface OtpStatusResponse {
+  smsConfigured: boolean;
+  emailConfigured: boolean;
+  smsProvider: string | null;
+  emailProvider: string | null;
+}
+
 export interface SubmittedVoteRecord {
+  voterKey: string;
+  contactType: VoterContactType;
+  contactValue: string;
   mobileNumber: string;
+  emailAddress: string;
   candidateId: string;
   candidateName: string;
   pollId: string;
+  otpVerified: boolean;
   submittedAt: string;
 }
 
@@ -60,7 +76,7 @@ export interface ContactMessageRecord {
 export const DEFAULT_POLL_SETTINGS: PollSettings = {
   pollId: DEFAULT_POLL_ID,
   title: 'WHO SHOULD LEAD UTTAR PRADESH?',
-  subtitle: 'Uttar Pradesh 2027 – Public Choice',
+  subtitle: 'Uttar Pradesh 2027 · Public Choice',
   isOpen: true,
   updatedAt: new Date(0).toISOString(),
 };
@@ -83,6 +99,7 @@ export function getSeededCandidateRecords(): CandidateRecord[] {
     constituency: c.constituency,
     isActive: true,
     displayOrder: c.displayOrder,
+    seededSampleVotes: c.seededSampleVotes,
     createdAt: baselineIso,
     updatedAt: baselineIso,
   }));
@@ -105,6 +122,266 @@ function generateBallotId(): string {
   return `ballot_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
 }
 
+export async function fetchOtpProviderStatus(): Promise<OtpStatusResponse> {
+  const res = await fetch('/api/otp/status');
+  if (!res.ok) {
+    throw new Error('Unable to check OTP verification provider status.');
+  }
+  return (await res.json()) as OtpStatusResponse;
+}
+
+export async function requestVoteOtp(params: {
+  contactType: VoterContactType;
+  contactInput: string;
+  candidateId: string;
+  candidateName: string;
+  pollId: string;
+}): Promise<{
+  challengeId: string;
+  expiresInSeconds: number;
+  maskedContact: string;
+  contactType: VoterContactType;
+}> {
+  const res = await fetch('/api/otp/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    challengeId?: string;
+    expiresInSeconds?: number;
+    maskedContact?: string;
+    contactType?: VoterContactType;
+  };
+  if (!res.ok || !data.ok || !data.challengeId) {
+    throw new VoteUserError(
+      data.error || 'Unable to send verification OTP right now.',
+    );
+  }
+  return {
+    challengeId: data.challengeId,
+    expiresInSeconds: data.expiresInSeconds ?? 300,
+    maskedContact: data.maskedContact ?? '',
+    contactType: data.contactType ?? params.contactType,
+  };
+}
+
+export async function verifyVoteOtpAndSubmit(params: {
+  challengeId: string;
+  otpCode: string;
+  contactType: VoterContactType;
+  contactInput: string;
+  candidateId: string | number;
+  candidateName: string;
+  pollId?: string;
+}): Promise<{
+  voterKey: string;
+  contactType: VoterContactType;
+  normalizedContact: string;
+  candidateId: string;
+  candidateName: string;
+  pollId: string;
+}> {
+  const pollId = params.pollId || DEFAULT_POLL_ID;
+  const candidateId = String(params.candidateId);
+
+  // Step 1: Server-side OTP verification
+  const verifyRes = await fetch('/api/otp/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      challengeId: params.challengeId,
+      otpCode: params.otpCode,
+      contactType: params.contactType,
+      contactInput: params.contactInput,
+      candidateId,
+      pollId,
+    }),
+  });
+  const verifyData = (await verifyRes.json()) as {
+    ok?: boolean;
+    error?: string;
+    verificationToken?: string;
+  };
+  if (!verifyRes.ok || !verifyData.ok || !verifyData.verificationToken) {
+    throw new VoteUserError(
+      verifyData.error || 'OTP verification failed. Please check the code and try again.',
+    );
+  }
+
+  // Step 2: Server-side single-use proof authorization & duplicate guard
+  const authRes = await fetch('/api/vote/authorize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      verificationToken: verifyData.verificationToken,
+      candidateId,
+      pollId,
+    }),
+  });
+  const authData = (await authRes.json()) as {
+    ok?: boolean;
+    error?: string;
+    proofId?: string;
+    voterKey?: string;
+    contactType?: VoterContactType;
+    normalizedContact?: string;
+    candidateId?: string;
+    candidateName?: string;
+    pollId?: string;
+  };
+  if (
+    !authRes.ok ||
+    !authData.ok ||
+    !authData.proofId ||
+    !authData.voterKey ||
+    !authData.contactType ||
+    !authData.normalizedContact
+  ) {
+    throw new VoteUserError(
+      authData.error || 'Vote authorization failed. Please request a new OTP.',
+    );
+  }
+
+  // Step 3: Atomic Cloud Firestore transaction committing vote + ballot lock + tally increment
+  const ballotId = generateBallotId();
+  const pollRef = doc(db, 'polls', pollId);
+  const candidateRef = doc(db, 'polls', pollId, 'candidates', candidateId);
+  const tallyRef = doc(db, 'polls', pollId, 'tallies', candidateId);
+  const voteRef = doc(db, 'polls', pollId, 'votes', authData.voterKey);
+  const ballotRef = doc(db, 'polls', pollId, 'ballots', ballotId);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const [pollSnap, candSnap, tallySnap] = await Promise.all([
+        tx.get(pollRef),
+        tx.get(candidateRef),
+        tx.get(tallyRef),
+      ]);
+
+      if (pollSnap.exists() && pollSnap.data().isOpen === false) {
+        throw new VoteUserError(
+          'Voting is currently closed by the poll administrator.',
+        );
+      }
+
+      if (candSnap.exists() && candSnap.data().isActive === false) {
+        throw new VoteUserError(
+          'Selected candidate is not currently active in this poll.',
+        );
+      }
+
+      const authoritativeName = candSnap.exists()
+        ? String(candSnap.data().name || params.candidateName).slice(0, 120)
+        : params.candidateName.slice(0, 120);
+
+      tx.set(voteRef, {
+        voterKey: authData.voterKey,
+        contactType: authData.contactType,
+        contactValue: authData.normalizedContact,
+        mobileNumber:
+          authData.contactType === 'mobile' ? authData.normalizedContact : '',
+        emailAddress:
+          authData.contactType === 'email' ? authData.normalizedContact : '',
+        candidateId,
+        candidateName: authoritativeName,
+        pollId,
+        ballotId,
+        otpVerified: true,
+        otpProofId: authData.proofId,
+        submittedAt: serverTimestamp(),
+      });
+
+      tx.set(ballotRef, {
+        ballotId,
+        pollId,
+        candidateId,
+        voterKey: authData.voterKey,
+        submittedAt: serverTimestamp(),
+      });
+
+      if (tallySnap.exists()) {
+        const currentVotes = Number(tallySnap.data().votes ?? 0);
+        tx.update(tallyRef, {
+          votes: currentVotes + 1,
+          lastBallotId: ballotId,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        tx.set(tallyRef, {
+          pollId,
+          candidateId,
+          votes: 1,
+          lastBallotId: ballotId,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+
+    return {
+      voterKey: authData.voterKey,
+      contactType: authData.contactType,
+      normalizedContact: authData.normalizedContact,
+      candidateId,
+      candidateName: authData.candidateName || params.candidateName,
+      pollId,
+    };
+  } catch (err) {
+    if (err instanceof VoteUserError) {
+      void fetch('/api/vote/release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pollId,
+          voterKey: authData.voterKey,
+          reason: 'transient',
+        }),
+      });
+      throw err;
+    }
+
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : '';
+    const msg = err instanceof Error ? err.message : String(err);
+
+    if (
+      code === 'permission-denied' ||
+      code === 'already-exists' ||
+      msg.includes('Missing or insufficient permissions')
+    ) {
+      const info = buildFirestoreErrorInfo(
+        err,
+        OperationType.WRITE,
+        `polls/${pollId}/votes/${authData.voterKey}`,
+      );
+      console.warn('Vote rejected by Firestore rules:', JSON.stringify(info));
+      throw new VoteUserError(
+        'A vote has already been submitted using this mobile number or email address in this poll.',
+      );
+    }
+
+    void fetch('/api/vote/release', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pollId,
+        voterKey: authData.voterKey,
+        reason: 'transient',
+      }),
+    });
+
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `polls/${pollId}/votes/${authData.voterKey}`,
+    );
+  }
+}
+
 export function subscribePublicPoll(
   pollId: string,
   includeInactive: boolean,
@@ -125,15 +402,19 @@ export function subscribePublicPoll(
       return;
     }
 
+    const seededCmOnly = getSeededCandidateRecords();
     const baseCandidates =
       firestoreCandidates.length > 0
-        ? firestoreCandidates
-        : getSeededCandidateRecords();
+        ? firestoreCandidates.filter((c) => ALLOWED_CM_CANDIDATE_SLUGS.has(c.slug))
+        : seededCmOnly;
+
+    const finalCandidates =
+      baseCandidates.length > 0 ? baseCandidates : seededCmOnly;
 
     const voteCounts: Record<number, number> = {};
     let latestUpdate = settings.updatedAt;
 
-    for (const c of baseCandidates) {
+    for (const c of finalCandidates) {
       const key = c.docId || String(c.id);
       const tally = talliesByCandidateId[key];
       voteCounts[c.id] = tally ? tally.votes : 0;
@@ -142,8 +423,15 @@ export function subscribePublicPoll(
       }
     }
 
-    const { totalVotes, topThree, remaining, ranked } = calculateCandidateRankings(
-      baseCandidates,
+    const {
+      totalVotes,
+      totalSeededVotes,
+      totalVerifiedVotes,
+      topThree,
+      remaining,
+      ranked,
+    } = calculateCandidateRankings(
+      finalCandidates,
       voteCounts,
       includeInactive,
     );
@@ -151,6 +439,8 @@ export function subscribePublicPoll(
     onUpdate({
       settings,
       totalVotes,
+      totalSeededVotes,
+      totalVerifiedVotes,
       lastUpdated:
         latestUpdate === DEFAULT_POLL_SETTINGS.updatedAt
           ? new Date().toISOString()
@@ -209,10 +499,18 @@ export function subscribePublicPoll(
           typeof d.numericId === 'number' && Number.isFinite(d.numericId)
             ? d.numericId
             : Number(docSnap.id) || mapped.length + 1;
+        const slug = String(
+          d.slug || slugifyCandidateName(String(d.name || docSnap.id)),
+        );
+        const seededSampleVotes =
+          typeof d.seededSampleVotes === 'number' &&
+          Number.isFinite(d.seededSampleVotes)
+            ? Math.max(0, Math.floor(d.seededSampleVotes))
+            : (INITIAL_SEEDED_VOTES_BY_SLUG[slug] ?? 0);
         mapped.push({
           id: numericId,
           docId: docSnap.id,
-          slug: String(d.slug || slugifyCandidateName(String(d.name || docSnap.id))),
+          slug,
           name: String(d.name || ''),
           party: String(d.party || ''),
           partyShort: String(d.partyShort || ''),
@@ -230,6 +528,7 @@ export function subscribePublicPoll(
           isActive: d.isActive !== false,
           displayOrder:
             typeof d.displayOrder === 'number' ? d.displayOrder : numericId,
+          seededSampleVotes,
           createdAt: timestampToIso(d.updatedAt, '2026-01-01T00:00:00.000Z'),
           updatedAt: timestampToIso(d.updatedAt, '2026-01-01T00:00:00.000Z'),
         });
@@ -276,155 +575,6 @@ export function subscribePublicPoll(
     unsubCandidates();
     unsubTallies();
   };
-}
-
-export async function submitMobileVote(params: {
-  pollId?: string;
-  candidateId: string | number;
-  candidateName: string;
-  mobileInput: string;
-}): Promise<{
-  mobileNumber: string;
-  candidateId: string;
-  candidateName: string;
-  pollId: string;
-}> {
-  const payload = buildVoteSubmissionPayload({
-    mobileInput: params.mobileInput,
-    candidateId: params.candidateId,
-    candidateName: params.candidateName,
-    pollId: params.pollId || DEFAULT_POLL_ID,
-  });
-
-  if (!payload) {
-    throw new VoteUserError(
-      'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.',
-    );
-  }
-
-  const ballotId = generateBallotId();
-  const pollRef = doc(db, 'polls', payload.pollId);
-  const candidateRef = doc(
-    db,
-    'polls',
-    payload.pollId,
-    'candidates',
-    payload.candidateId,
-  );
-  const tallyRef = doc(
-    db,
-    'polls',
-    payload.pollId,
-    'tallies',
-    payload.candidateId,
-  );
-  const voteRef = doc(
-    db,
-    'polls',
-    payload.pollId,
-    'votes',
-    payload.mobileNumber,
-  );
-  const ballotRef = doc(db, 'polls', payload.pollId, 'ballots', ballotId);
-
-  try {
-    await runTransaction(db, async (tx) => {
-      const [pollSnap, candSnap, tallySnap] = await Promise.all([
-        tx.get(pollRef),
-        tx.get(candidateRef),
-        tx.get(tallyRef),
-      ]);
-
-      if (pollSnap.exists() && pollSnap.data().isOpen === false) {
-        throw new VoteUserError(
-          'Voting is currently closed by the poll administrator.',
-        );
-      }
-
-      if (candSnap.exists() && candSnap.data().isActive === false) {
-        throw new VoteUserError(
-          'Selected candidate is not currently active in this poll.',
-        );
-      }
-
-      const authoritativeName = candSnap.exists()
-        ? String(candSnap.data().name || payload.candidateName).slice(0, 120)
-        : payload.candidateName.slice(0, 120);
-
-      tx.set(voteRef, {
-        mobileNumber: payload.mobileNumber,
-        candidateId: payload.candidateId,
-        candidateName: authoritativeName,
-        pollId: payload.pollId,
-        ballotId,
-        submittedAt: serverTimestamp(),
-      });
-
-      tx.set(ballotRef, {
-        ballotId,
-        pollId: payload.pollId,
-        candidateId: payload.candidateId,
-        mobileNumber: payload.mobileNumber,
-        submittedAt: serverTimestamp(),
-      });
-
-      if (tallySnap.exists()) {
-        const currentVotes = Number(tallySnap.data().votes ?? 0);
-        tx.update(tallyRef, {
-          votes: currentVotes + 1,
-          lastBallotId: ballotId,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        tx.set(tallyRef, {
-          pollId: payload.pollId,
-          candidateId: payload.candidateId,
-          votes: 1,
-          lastBallotId: ballotId,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    });
-
-    return {
-      mobileNumber: payload.mobileNumber,
-      candidateId: payload.candidateId,
-      candidateName: payload.candidateName,
-      pollId: payload.pollId,
-    };
-  } catch (err) {
-    if (err instanceof VoteUserError) {
-      throw err;
-    }
-
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code: unknown }).code)
-        : '';
-    const msg = err instanceof Error ? err.message : String(err);
-
-    if (
-      code === 'permission-denied' ||
-      code === 'already-exists' ||
-      msg.includes('Missing or insufficient permissions')
-    ) {
-      const info = buildFirestoreErrorInfo(
-        err,
-        OperationType.WRITE,
-        `polls/${payload.pollId}/votes/${payload.mobileNumber}`,
-      );
-      console.warn('Vote rejected by Firestore rules:', JSON.stringify(info));
-      throw new VoteUserError(
-        'A vote has already been submitted for this mobile number in this poll.',
-      );
-    }
-
-    handleFirestoreError(
-      err,
-      OperationType.WRITE,
-      `polls/${payload.pollId}/votes/${payload.mobileNumber}`,
-    );
-  }
 }
 
 export async function submitContactMessage(input: {
@@ -496,11 +646,23 @@ export async function fetchAdminVotes(
     const rows: SubmittedVoteRecord[] = [];
     snap.forEach((docSnap) => {
       const d = docSnap.data();
+      const contactType: VoterContactType =
+        d.contactType === 'email' ? 'email' : 'mobile';
+      const mobileNumber = String(d.mobileNumber || '');
+      const emailAddress = String(d.emailAddress || '');
+      const contactValue = String(
+        d.contactValue || (contactType === 'email' ? emailAddress : mobileNumber || docSnap.id),
+      );
       rows.push({
-        mobileNumber: String(d.mobileNumber || docSnap.id),
+        voterKey: String(d.voterKey || docSnap.id),
+        contactType,
+        contactValue,
+        mobileNumber,
+        emailAddress,
         candidateId: String(d.candidateId || ''),
         candidateName: String(d.candidateName || ''),
         pollId: String(d.pollId || pollId),
+        otpVerified: Boolean(d.otpVerified),
         submittedAt: timestampToIso(d.submittedAt, ''),
       });
     });
@@ -562,27 +724,25 @@ export async function seedPollAndCandidatesInFirestore(
     for (const c of seeded) {
       const cid = String(c.id);
       const candRef = doc(db, 'polls', pollId, 'candidates', cid);
-      const candSnap = await getDoc(candRef);
-      if (!candSnap.exists()) {
-        batch.set(candRef, {
-          candidateId: cid,
-          numericId: c.id,
-          slug: c.slug,
-          name: c.name,
-          party: c.party,
-          partyShort: c.partyShort,
-          photoUrl: c.photoUrl,
-          photoAttribution: c.photoAttribution,
-          shortBio: c.shortBio,
-          politicalBackground: c.politicalBackground,
-          previousPositions: c.previousPositions.slice(0, 20),
-          achievements: c.achievements.slice(0, 20),
-          constituency: c.constituency,
-          isActive: true,
-          displayOrder: c.displayOrder,
-          updatedAt: serverTimestamp(),
-        });
-      }
+      batch.set(candRef, {
+        candidateId: cid,
+        numericId: c.id,
+        slug: c.slug,
+        name: c.name,
+        party: c.party,
+        partyShort: c.partyShort,
+        photoUrl: c.photoUrl,
+        photoAttribution: c.photoAttribution,
+        shortBio: c.shortBio,
+        politicalBackground: c.politicalBackground,
+        previousPositions: c.previousPositions.slice(0, 20),
+        achievements: c.achievements.slice(0, 20),
+        constituency: c.constituency,
+        isActive: true,
+        displayOrder: c.displayOrder,
+        seededSampleVotes: c.seededSampleVotes,
+        updatedAt: serverTimestamp(),
+      });
 
       const tallyRef = doc(db, 'polls', pollId, 'tallies', cid);
       const tallySnap = await getDoc(tallyRef);
@@ -620,6 +780,7 @@ export async function saveCandidateInFirestore(
     constituency: string;
     isActive: boolean;
     displayOrder: number;
+    seededSampleVotes?: number;
   },
 ): Promise<void> {
   const name = input.name.trim().slice(0, 120);
@@ -641,6 +802,10 @@ export async function saveCandidateInFirestore(
   const displayOrder = Math.max(
     1,
     Math.min(10000, Math.round(Number(input.displayOrder) || 50)),
+  );
+  const seededSampleVotes = Math.max(
+    0,
+    Math.min(10000000, Math.round(Number(input.seededSampleVotes) || 0)),
   );
   const numericId = Math.max(1, Math.round(Number(input.numericId) || 1));
   const slug = slugifyCandidateName(name).slice(0, 120) || `candidate-${numericId}`;
@@ -684,6 +849,7 @@ export async function saveCandidateInFirestore(
       constituency,
       isActive: input.isActive,
       displayOrder,
+      seededSampleVotes,
       updatedAt: serverTimestamp(),
     });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdBannerSlot } from './components/AdBannerSlot';
 import { AdminDashboard } from './components/AdminDashboard';
 import { CandidateProfileModal } from './components/CandidateProfileModal';
 import { RemainingCandidatesList } from './components/RemainingCandidatesList';
@@ -106,13 +107,13 @@ export default function App() {
       return (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-10">
           <div className="text-center space-y-3">
-            <div className="h-9 w-72 sm:w-96 mx-auto bg-[#A6A9AD]/10 rounded animate-pulse" />
-            <div className="h-5 w-56 mx-auto bg-[#A6A9AD]/10 rounded animate-pulse" />
+            <div className="h-9 w-72 sm:w-96 mx-auto bg-[#D5A66D]/15 rounded animate-pulse" />
+            <div className="h-5 w-56 mx-auto bg-[#D5A66D]/15 rounded animate-pulse" />
           </div>
           <div className="grid grid-cols-3 gap-6 items-end pt-6">
-            <div className="w-36 h-36 mx-auto rounded-full bg-[#A6A9AD]/10 animate-pulse" />
-            <div className="w-48 h-48 mx-auto rounded-full bg-[#A6A9AD]/15 animate-pulse" />
-            <div className="w-36 h-36 mx-auto rounded-full bg-[#A6A9AD]/10 animate-pulse" />
+            <div className="w-36 h-36 mx-auto rounded-full bg-[#D5A66D]/15 animate-pulse" />
+            <div className="w-48 h-48 mx-auto rounded-full bg-[#D5A66D]/20 animate-pulse" />
+            <div className="w-36 h-36 mx-auto rounded-full bg-[#D5A66D]/15 animate-pulse" />
           </div>
         </div>
       );
@@ -121,14 +122,14 @@ export default function App() {
     if (error || !poll) {
       return (
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-          <h1 className="font-display text-2xl font-semibold text-[#A6A9AD]">
+          <h1 className="font-display text-2xl font-semibold text-[#D5A66D]">
             Unable to Load Public Poll
           </h1>
-          <p className="text-sm text-[#A6A9AD]/75">{error}</p>
+          <p className="text-sm text-[#D5A66D]/85">{error}</p>
           <button
             type="button"
             onClick={() => setRetryCounter((n) => n + 1)}
-            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold cursor-pointer"
           >
             Retry
           </button>
@@ -136,52 +137,38 @@ export default function App() {
       );
     }
 
-    const formattedUpdated = new Date(poll.lastUpdated).toLocaleString('en-IN', {
-      day: 'numeric',
-      month: 'short',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const formattedUpdated = new Date(poll.lastUpdated).toLocaleString(
+      'en-IN',
+      {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
+    );
 
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16">
-        {/* Hero Header */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-10">
+        {/* Minimal Two-Line Hero Header */}
         <section className="text-center max-w-3xl mx-auto">
-          <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-[#A6A9AD] text-balance">
+          <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-tight text-[#D5A66D] text-balance">
             {poll.settings.title}
           </h1>
-          <p className="mt-2.5 text-sm sm:text-lg text-[#A6A9AD]/80 font-medium">
+          <p className="mt-1.5 text-sm sm:text-lg text-[#D5A66D]/90 font-medium">
             {poll.settings.subtitle}
           </p>
-
-          {/* Unboxed Typographic Live Poll Telemetry Strip */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-mono text-[#A6A9AD]/75 tabular-nums">
-            <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
-              <span className="text-[#A6A9AD] font-semibold">
-                {poll.settings.isOpen ? 'Poll Open' : 'Poll Closed'}
-              </span>
-              <span aria-hidden="true" className="text-[#A6A9AD]/35">
-                ·
-              </span>
-              <span>
-                {poll.totalVotes.toLocaleString('en-IN')}{' '}
-                {poll.totalVotes === 1 ? 'Submitted Vote' : 'Submitted Votes'}
-              </span>
-            </span>
-            <span aria-hidden="true" className="hidden sm:inline text-[#A6A9AD]/35">
-              ·
-            </span>
-            <span className="whitespace-nowrap">Updated {formattedUpdated}</span>
-          </div>
         </section>
+
+        {/* Top Horizontal Banner Advertisement Placement */}
+        <AdBannerSlot placement="top" />
 
         {/* Empty State if zero candidates exist */}
         {poll.candidates.length === 0 ? (
-          <div className="mt-14 py-12 text-center border-y border-[#A6A9AD]/15">
-            <h2 className="font-display text-xl text-[#A6A9AD]">
-              No Active Candidates Available
+          <div className="mt-8 py-12 text-center border-y border-[#D5A66D]/25">
+            <h2 className="font-display text-xl text-[#D5A66D]">
+              No Active CM Candidates Available
             </h2>
-            <p className="mt-2 text-sm text-[#A6A9AD]/70">
+            <p className="mt-2 text-sm text-[#D5A66D]/85">
               Candidates for the Uttar Pradesh 2027 poll are currently being
               updated.
             </p>
@@ -195,13 +182,6 @@ export default function App() {
               onVoteCandidate={(c) => setVoteCandidate(c)}
             />
 
-            {poll.totalVotes === 0 && (
-              <p className="text-center text-xs font-mono text-[#A6A9AD]/60 pb-4">
-                No votes recorded yet — submit the first vote to shape the live
-                standings.
-              </p>
-            )}
-
             <RemainingCandidatesList
               candidates={displayedRemaining}
               pollOpen={poll.settings.isOpen}
@@ -211,42 +191,69 @@ export default function App() {
           </>
         )}
 
-        {/* Concise Transparency & Disclaimer Strip */}
+        {/* Poll Info, Methodology & Transparency Disclosure (Below Candidates) */}
         <section
-          aria-label="Poll Transparency and Disclaimer"
-          className="mt-14 pt-6 border-t border-[#A6A9AD]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-[#A6A9AD]/65 leading-relaxed"
+          aria-label="Poll Information, Methodology and Disclaimer"
+          className="mt-10 pt-6 border-t border-[#D5A66D]/25 space-y-3 text-xs text-[#D5A66D]/85 leading-relaxed"
         >
-          <p className="max-w-2xl">
-            Independent public-opinion poll exclusively for Uttar Pradesh 2027,
-            not an official Election Commission survey or party nomination list.
-            One vote per submitted 10-digit Indian mobile number per poll;
-            public totals reflect aggregated counts only.
-          </p>
-          <a
-            href="/privacy"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/privacy');
-            }}
-            className="underline underline-offset-4 text-[#A6A9AD]/85 hover:text-[#A6A9AD] whitespace-nowrap shrink-0"
-          >
-            How mobile numbers are handled
-          </a>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[#D5A66D]/90 tabular-nums">
+            <span className="font-semibold text-[#D5A66D]">
+              {poll.settings.isOpen ? 'Poll Open' : 'Poll Closed'}
+            </span>
+            <span aria-hidden="true" className="text-[#D5A66D]/50">
+              ·
+            </span>
+            <span>
+              {poll.totalVotes.toLocaleString('en-IN')}{' '}
+              {poll.totalVotes === 1 ? 'Total Vote' : 'Total Votes'}
+            </span>
+            <span aria-hidden="true" className="text-[#D5A66D]/50">
+              ·
+            </span>
+            <span className="whitespace-nowrap">Updated {formattedUpdated}</span>
+          </div>
+
+          {poll.totalSeededVotes > 0 && (
+            <p data-testid="seeded-votes-disclosure">
+              Includes {poll.totalSeededVotes.toLocaleString('en-IN')} initial
+              sample/seeded baseline votes (not verified public votes) alongside{' '}
+              {poll.totalVerifiedVotes.toLocaleString('en-IN')} verified public{' '}
+              {poll.totalVerifiedVotes === 1 ? 'vote' : 'votes'} from the
+              database.
+            </p>
+          )}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="max-w-3xl text-[#D5A66D]/85">
+              Unofficial Uttar Pradesh 2027 public opinion poll — not an
+              election prediction, official survey, or party nomination list.
+              Percentages are calculated dynamically from database totals
+              (Candidate Votes / Total Valid Votes × 100). One OTP-verified vote
+              per mobile number or email address per poll; public totals display
+              aggregated statistics only.
+            </p>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate('/privacy');
+              }}
+              className="underline underline-offset-4 text-[#D5A66D]/95 hover:text-[#D5A66D] whitespace-nowrap shrink-0"
+            >
+              How contact details are protected
+            </a>
+          </div>
         </section>
+
+        {/* Bottom Horizontal Banner Advertisement Placement */}
+        <AdBannerSlot placement="bottom" />
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B0B0D] text-[#A6A9AD]">
-      <TopBar
-        currentRoute={route}
-        onNavigate={(r) => navigate(r)}
-        onOpenShare={() => {
-          setShareFocusedCandidate(null);
-          setShareOpen(true);
-        }}
-      />
+    <div className="min-h-screen flex flex-col bg-[#25445A] text-[#D5A66D]">
+      <TopBar currentRoute={route} onNavigate={(r) => navigate(r)} />
 
       <main className="flex-1">
         {route === '/about' ? (
@@ -264,10 +271,11 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#A6A9AD]/15 py-6 px-4 sm:px-6 text-xs text-[#A6A9AD]/60">
+      <footer className="border-t border-[#D5A66D]/25 py-6 px-4 sm:px-6 text-xs text-[#D5A66D]/80">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
-            Who Should Lead Uttar Pradesh? · Uttar Pradesh 2027 Public Choice
+            Who Should Lead Uttar Pradesh? · Unofficial Uttar Pradesh 2027 Public
+            Opinion Poll
           </div>
           <div className="flex flex-wrap items-center justify-center gap-5">
             <a
@@ -276,7 +284,7 @@ export default function App() {
                 e.preventDefault();
                 navigate('/about');
               }}
-              className="hover:text-[#A6A9AD]"
+              className="hover:text-[#D5A66D]"
             >
               About Us
             </a>
@@ -286,7 +294,7 @@ export default function App() {
                 e.preventDefault();
                 navigate('/contact');
               }}
-              className="hover:text-[#A6A9AD]"
+              className="hover:text-[#D5A66D]"
             >
               Contact Us
             </a>
@@ -296,7 +304,7 @@ export default function App() {
                 e.preventDefault();
                 navigate('/privacy');
               }}
-              className="hover:text-[#A6A9AD]"
+              className="hover:text-[#D5A66D]"
             >
               Privacy Policy
             </a>
@@ -306,7 +314,7 @@ export default function App() {
                 e.preventDefault();
                 navigate('/terms');
               }}
-              className="hover:text-[#A6A9AD]"
+              className="hover:text-[#D5A66D]"
             >
               Terms &amp; Conditions
             </a>
@@ -316,7 +324,7 @@ export default function App() {
                 e.preventDefault();
                 navigate('/admin');
               }}
-              className="hover:text-[#A6A9AD]"
+              className="hover:text-[#D5A66D]"
             >
               Admin
             </a>

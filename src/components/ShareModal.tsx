@@ -76,10 +76,10 @@ export function ShareModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0B0D]/85 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#25445A]/85 backdrop-blur-xs p-4"
     >
-      <div className="w-full max-w-md bg-[#0B0B0D] border border-[#A6A9AD]/25 rounded-lg p-6 text-[#A6A9AD]">
-        <div className="flex items-center justify-between pb-4 border-b border-[#A6A9AD]/15">
+      <div className="w-full max-w-md bg-[#25445A] border border-[#D5A66D]/35 rounded-lg p-6 text-[#D5A66D]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#D5A66D]/25">
           <h2 id="share-modal-title" className="font-display text-xl font-semibold">
             Share Live UP 2027 Poll
           </h2>
@@ -87,13 +87,13 @@ export function ShareModal({
             type="button"
             onClick={onClose}
             aria-label="Close share dialog"
-            className="w-9 h-9 rounded-md border border-[#A6A9AD]/20 flex items-center justify-center text-[#A6A9AD]/75 hover:text-[#A6A9AD] cursor-pointer"
+            className="w-9 h-9 rounded-md border border-[#D5A66D]/30 flex items-center justify-center text-[#D5A66D]/85 hover:text-[#D5A66D] cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <pre className="mt-4 p-3.5 rounded-md border border-[#A6A9AD]/15 bg-[#A6A9AD]/[0.03] text-xs font-mono text-[#A6A9AD]/85 whitespace-pre-wrap leading-relaxed">
+        <pre className="mt-4 p-3.5 rounded-md border border-[#D5A66D]/25 bg-[#D5A66D]/[0.05] text-xs font-mono text-[#D5A66D]/90 whitespace-pre-wrap leading-relaxed">
           {shareText}
         </pre>
 
@@ -102,7 +102,7 @@ export function ShareModal({
             href={whatsappHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-md bg-[#A6A9AD] text-[#0B0B0D] text-sm font-semibold hover:bg-[#A6A9AD]/90 transition-colors flex items-center justify-center"
+            className="w-full min-h-[44px] px-4 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 transition-colors flex items-center justify-center"
           >
             Share on WhatsApp
           </a>
@@ -111,7 +111,7 @@ export function ShareModal({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#A6A9AD]/35 text-sm font-medium text-[#A6A9AD] hover:border-[#A6A9AD]/65 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#D5A66D]/45 text-sm font-medium text-[#D5A66D] hover:border-[#D5A66D]/75 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               {copied ? (
                 <>
@@ -130,7 +130,7 @@ export function ShareModal({
               <button
                 type="button"
                 onClick={() => void handleNativeShare()}
-                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#A6A9AD]/35 text-sm font-medium text-[#A6A9AD] hover:border-[#A6A9AD]/65 transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#D5A66D]/45 text-sm font-medium text-[#D5A66D] hover:border-[#D5A66D]/75 transition-colors cursor-pointer"
               >
                 Device Share
               </button>

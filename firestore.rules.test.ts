@@ -9,36 +9,50 @@ const rulesText = fs.readFileSync(
   'utf8',
 );
 
-test('firestore.rules enforces global deny, admin-only votes read, and immutable votes', () => {
+test('firestore.rules enforces global deny, admin-only votes read, otpVerified check, and 4 CM candidates', () => {
   assert.match(rulesText, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
-  assert.match(rulesText, /match \/votes\/\{mobileNumber\}[\s\S]*allow get: if isAdmin\(\)/);
-  assert.match(rulesText, /match \/votes\/\{mobileNumber\}[\s\S]*allow list: if isAdmin\(\);/);
-  assert.match(rulesText, /match \/votes\/\{mobileNumber\}[\s\S]*allow update: if false;/);
-  assert.match(rulesText, /match \/votes\/\{mobileNumber\}[\s\S]*allow delete: if false;/);
+  assert.match(rulesText, /match \/votes\/\{voterKey\}[\s\S]*allow get: if isAdmin\(\)/);
+  assert.match(rulesText, /match \/votes\/\{voterKey\}[\s\S]*allow list: if isAdmin\(\);/);
+  assert.match(rulesText, /match \/votes\/\{voterKey\}[\s\S]*allow update: if false;/);
+  assert.match(rulesText, /match \/votes\/\{voterKey\}[\s\S]*allow delete: if false;/);
+  assert.match(rulesText, /data\.otpVerified is bool && data\.otpVerified == true/);
   assert.match(rulesText, /match \/ballots\/\{ballotId\}[\s\S]*allow get: if false;\s*allow list: if false;/);
   assert.match(rulesText, /request\.auth\.token\.email_verified == true/);
-  assert.match(rulesText, /incoming\(\)\.submittedAt == request\.time|data\.submittedAt == request\.time/);
+  assert.match(rulesText, /data\.submittedAt == request\.time/);
+  assert.match(rulesText, /data\.seededSampleVotes is int && data\.seededSampleVotes >= 0/);
+  assert.match(rulesText, /cid == '4' && cname == 'Chandrashekhar Azad'/);
+  assert.doesNotMatch(rulesText, /Priyanka Gandhi Vadra/);
+  assert.doesNotMatch(rulesText, /Keshav Prasad Maurya/);
+  assert.doesNotMatch(rulesText, /Brajesh Pathak/);
+  assert.doesNotMatch(rulesText, /Aradhana Mishra/);
 });
 
-test('Dirty Dozen payload validation rejects invalid mobiles, missing candidate, and malformed poll IDs', () => {
-  // Valid normalized payload
-  const valid = buildVoteSubmissionPayload({
-    mobileInput: '+91 98765 43210',
+test('Dirty Dozen payload validation rejects invalid contacts, missing candidate, and malformed poll IDs', () => {
+  const validMobile = buildVoteSubmissionPayload({
+    contactType: 'mobile',
+    contactInput: '+91 98765 43210',
     candidateId: '1',
     candidateName: 'Yogi Adityanath',
     pollId: 'up-2027',
   });
-  assert.deepEqual(valid, {
-    mobileNumber: '9876543210',
-    candidateId: '1',
-    candidateName: 'Yogi Adityanath',
+  assert.ok(validMobile);
+  assert.equal(validMobile.voterKey, '9876543210');
+
+  const validEmail = buildVoteSubmissionPayload({
+    contactType: 'email',
+    contactInput: 'UP.Voter@Example.com',
+    candidateId: '2',
+    candidateName: 'Akhilesh Yadav',
     pollId: 'up-2027',
   });
+  assert.ok(validEmail);
+  assert.match(validEmail.voterKey, /^e_[a-f0-9]{48}$/);
 
   // Invalid Indian mobile numbers
   assert.equal(
     buildVoteSubmissionPayload({
-      mobileInput: '1234567890',
+      contactType: 'mobile',
+      contactInput: '1234567890',
       candidateId: '1',
       candidateName: 'Yogi Adityanath',
     }),
@@ -46,7 +60,8 @@ test('Dirty Dozen payload validation rejects invalid mobiles, missing candidate,
   );
   assert.equal(
     buildVoteSubmissionPayload({
-      mobileInput: '98765',
+      contactType: 'email',
+      contactInput: 'not-an-email',
       candidateId: '1',
       candidateName: 'Yogi Adityanath',
     }),
@@ -56,7 +71,8 @@ test('Dirty Dozen payload validation rejects invalid mobiles, missing candidate,
   // Path poisoning / invalid IDs
   assert.equal(
     buildVoteSubmissionPayload({
-      mobileInput: '9876543210',
+      contactType: 'mobile',
+      contactInput: '9876543210',
       candidateId: '../admin',
       candidateName: 'Yogi Adityanath',
     }),
@@ -64,7 +80,8 @@ test('Dirty Dozen payload validation rejects invalid mobiles, missing candidate,
   );
   assert.equal(
     buildVoteSubmissionPayload({
-      mobileInput: '9876543210',
+      contactType: 'mobile',
+      contactInput: '9876543210',
       candidateId: '1',
       candidateName: 'Yogi Adityanath',
       pollId: 'up/2027',

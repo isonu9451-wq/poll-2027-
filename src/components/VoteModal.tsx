@@ -216,11 +216,11 @@ export function VoteModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="vote-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#25445A]/85 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#252525]/85 backdrop-blur-xs p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-md bg-[#25445A] border border-[#D5A66D]/40 rounded-lg p-6 text-[#D5A66D]">
+      <div className="w-full max-w-md bg-[#252525] border border-[#C7C7C7]/40 rounded-lg p-6 text-[#C7C7C7]">
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#D5A66D]/25">
+        <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#C7C7C7]/25">
           <div className="flex items-center gap-3 min-w-0">
             <CandidateAvatar
               src={candidate.photoUrl}
@@ -228,7 +228,7 @@ export function VoteModal({
               sizeClass="w-12 h-12"
             />
             <div className="min-w-0">
-              <div className="text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85">
+              <div className="text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85">
                 {step === 'confirmed'
                   ? 'Vote Confirmed'
                   : step === 'otp'
@@ -237,7 +237,7 @@ export function VoteModal({
               </div>
               <h2
                 id="vote-modal-title"
-                className="font-display text-lg font-semibold text-[#D5A66D] truncate"
+                className="font-display text-lg font-semibold text-[#C7C7C7] truncate"
               >
                 {candidate.name}
               </h2>
@@ -248,7 +248,7 @@ export function VoteModal({
             type="button"
             onClick={onClose}
             aria-label="Close voting dialog"
-            className="w-9 h-9 rounded-md border border-[#D5A66D]/35 flex items-center justify-center text-[#D5A66D]/85 hover:text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-md border border-[#C7C7C7]/35 flex items-center justify-center text-[#C7C7C7]/85 hover:text-[#C7C7C7] hover:border-[#C7C7C7] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -259,10 +259,10 @@ export function VoteModal({
           <div
             role="alert"
             data-testid="vote-error-alert"
-            className="mt-4 p-3.5 rounded-md border border-[#D5A66D]/60 bg-[#D5A66D]/15 flex items-start gap-2.5 text-xs sm:text-sm text-[#D5A66D]"
+            className="mt-4 p-3.5 rounded-md border border-[#C7C7C7]/60 bg-[#C7C7C7]/15 flex items-start gap-2.5 text-xs sm:text-sm text-[#C7C7C7]"
           >
             <AlertTriangle
-              className="w-4 h-4 shrink-0 mt-0.5 text-[#D5A66D]"
+              className="w-4 h-4 shrink-0 mt-0.5 text-[#C7C7C7]"
               aria-hidden="true"
             />
             <div className="flex-1 leading-relaxed">{error}</div>
@@ -272,10 +272,10 @@ export function VoteModal({
         {/* Step 1: Enter Mobile Number or Email Address */}
         {step === 'contact' && (
           <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
-            <p className="text-xs sm:text-sm text-[#D5A66D]/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#C7C7C7]/90 leading-relaxed">
               Verify once with an OTP sent to your mobile number or email address
               to submit your vote for{' '}
-              <span className="text-[#D5A66D] font-semibold">{candidate.name}</span>.
+              <span className="text-[#C7C7C7] font-semibold">{candidate.name}</span>.
               One vote per verified contact per poll.
             </p>
 
@@ -283,7 +283,7 @@ export function VoteModal({
             <div
               role="group"
               aria-label="Verification method"
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-md border border-[#D5A66D]/35 bg-[#D5A66D]/[0.06]"
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-md border border-[#C7C7C7]/35 bg-[#C7C7C7]/[0.06]"
             >
               <button
                 type="button"
@@ -294,8 +294,8 @@ export function VoteModal({
                 }}
                 className={`min-h-[40px] px-3 py-1.5 rounded text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                   contactType === 'mobile'
-                    ? 'bg-[#D5A66D] text-[#25445A] font-semibold'
-                    : 'text-[#D5A66D]/85 hover:text-[#D5A66D]'
+                    ? 'bg-[#C7C7C7] text-[#252525] font-semibold'
+                    : 'text-[#C7C7C7]/85 hover:text-[#C7C7C7]'
                 }`}
               >
                 <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
@@ -311,8 +311,8 @@ export function VoteModal({
                 }}
                 className={`min-h-[40px] px-3 py-1.5 rounded text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                   contactType === 'email'
-                    ? 'bg-[#D5A66D] text-[#25445A] font-semibold'
-                    : 'text-[#D5A66D]/85 hover:text-[#D5A66D]'
+                    ? 'bg-[#C7C7C7] text-[#252525] font-semibold'
+                    : 'text-[#C7C7C7]/85 hover:text-[#C7C7C7]'
                 }`}
               >
                 <Mail className="w-3.5 h-3.5" aria-hidden="true" />
@@ -323,7 +323,7 @@ export function VoteModal({
             {!selectedChannelConfigured && (
               <div
                 data-testid="otp-unconfigured-notice"
-                className="p-3 rounded-md border border-[#D5A66D]/40 bg-[#D5A66D]/[0.08] text-xs text-[#D5A66D]/90 leading-relaxed"
+                className="p-3 rounded-md border border-[#C7C7C7]/40 bg-[#C7C7C7]/[0.08] text-xs text-[#C7C7C7]/90 leading-relaxed"
               >
                 {contactType === 'mobile'
                   ? 'SMS OTP provider is not configured on the server yet. Live mobile verification requires Twilio, MSG91, Fast2SMS, or SMS webhook credentials.'
@@ -335,7 +335,7 @@ export function VoteModal({
               <div>
                 <label
                   htmlFor="voter-contact-input"
-                  className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/90 mb-1.5"
+                  className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/90 mb-1.5"
                 >
                   10-Digit Indian Mobile Number
                 </label>
@@ -349,14 +349,14 @@ export function VoteModal({
                   placeholder="9876543210"
                   value={contactInput}
                   onChange={(e) => setContactInput(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-[#25445A] border border-[#D5A66D]/45 text-[#D5A66D] placeholder:text-[#D5A66D]/55 text-sm font-mono tabular-nums focus:border-[#D5A66D]"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-[#252525] border border-[#C7C7C7]/45 text-[#C7C7C7] placeholder:text-[#C7C7C7]/55 text-sm font-mono tabular-nums focus:border-[#C7C7C7]"
                 />
               </div>
             ) : (
               <div>
                 <label
                   htmlFor="voter-contact-input"
-                  className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/90 mb-1.5"
+                  className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/90 mb-1.5"
                 >
                   Email Address
                 </label>
@@ -370,7 +370,7 @@ export function VoteModal({
                   placeholder="you@example.com"
                   value={contactInput}
                   onChange={(e) => setContactInput(e.target.value)}
-                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-[#25445A] border border-[#D5A66D]/45 text-[#D5A66D] placeholder:text-[#D5A66D]/55 text-sm focus:border-[#D5A66D]"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-md bg-[#252525] border border-[#C7C7C7]/45 text-[#C7C7C7] placeholder:text-[#C7C7C7]/55 text-sm focus:border-[#C7C7C7]"
                 />
               </div>
             )}
@@ -378,7 +378,7 @@ export function VoteModal({
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#C7C7C7] text-[#252525] text-sm font-semibold hover:bg-[#C7C7C7]/90 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {loading ? 'Sending Verification OTP...' : 'Send Verification OTP'}
             </button>
@@ -388,9 +388,9 @@ export function VoteModal({
         {/* Step 2: Enter 6-Digit Verification OTP */}
         {step === 'otp' && (
           <form onSubmit={handleVerifyAndSubmitVote} className="mt-5 space-y-4">
-            <p className="text-xs sm:text-sm text-[#D5A66D]/90 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#C7C7C7]/90 leading-relaxed">
               Enter the 6-digit verification OTP sent to{' '}
-              <span className="font-mono text-[#D5A66D] font-semibold">
+              <span className="font-mono text-[#C7C7C7] font-semibold">
                 {maskedContact}
               </span>
               . Your vote will be recorded only after OTP verification succeeds.
@@ -399,7 +399,7 @@ export function VoteModal({
             <div>
               <label
                 htmlFor="voter-otp-input"
-                className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/90 mb-1.5"
+                className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/90 mb-1.5"
               >
                 6-Digit Verification OTP
               </label>
@@ -417,14 +417,14 @@ export function VoteModal({
                 onChange={(e) =>
                   setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                 }
-                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-md bg-[#25445A] border border-[#D5A66D]/50 text-[#D5A66D] placeholder:text-[#D5A66D]/55 text-center text-lg font-mono font-bold tracking-[0.4em] tabular-nums focus:border-[#D5A66D]"
+                className="w-full min-h-[48px] px-3.5 py-2.5 rounded-md bg-[#252525] border border-[#C7C7C7]/50 text-[#C7C7C7] placeholder:text-[#C7C7C7]/55 text-center text-lg font-mono font-bold tracking-[0.4em] tabular-nums focus:border-[#C7C7C7]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] px-5 py-2.5 rounded-md bg-[#C7C7C7] text-[#252525] text-sm font-semibold hover:bg-[#C7C7C7]/90 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {loading ? 'Verifying & Recording Vote...' : 'Verify OTP & Submit Vote'}
             </button>
@@ -437,7 +437,7 @@ export function VoteModal({
                   setOtpCode('');
                   setError(null);
                 }}
-                className="underline underline-offset-4 text-[#D5A66D]/85 hover:text-[#D5A66D] cursor-pointer"
+                className="underline underline-offset-4 text-[#C7C7C7]/85 hover:text-[#C7C7C7] cursor-pointer"
               >
                 Change {contactType === 'mobile' ? 'Mobile Number' : 'Email'}
               </button>
@@ -446,7 +446,7 @@ export function VoteModal({
                 type="button"
                 disabled={resendCooldown > 0 || loading}
                 onClick={() => void handleRequestOtp()}
-                className="font-mono text-[#D5A66D]/90 hover:text-[#D5A66D] disabled:text-[#D5A66D]/50 cursor-pointer disabled:cursor-not-allowed tabular-nums"
+                className="font-mono text-[#C7C7C7]/90 hover:text-[#C7C7C7] disabled:text-[#C7C7C7]/50 cursor-pointer disabled:cursor-not-allowed tabular-nums"
               >
                 {resendCooldown > 0
                   ? `Resend OTP in ${resendCooldown}s`
@@ -465,25 +465,25 @@ export function VoteModal({
             data-testid="vote-success-popup"
             className="mt-5 space-y-5 text-center"
           >
-            <div className="p-6 rounded-md border border-[#D5A66D]/45 bg-[#D5A66D]/[0.08] space-y-3">
+            <div className="p-6 rounded-md border border-[#C7C7C7]/45 bg-[#C7C7C7]/[0.08] space-y-3">
               <motion.div
                 initial={{ scale: 0.7, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                className="w-12 h-12 mx-auto rounded-full bg-[#D5A66D] text-[#25445A] flex items-center justify-center"
+                className="w-12 h-12 mx-auto rounded-full bg-[#C7C7C7] text-[#252525] flex items-center justify-center"
               >
                 <Check className="w-6 h-6 stroke-[2.5]" aria-hidden="true" />
               </motion.div>
 
-              <h3 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#D5A66D]">
+              <h3 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#C7C7C7]">
                 VOTE SUBMITTED SUCCESSFULLY!
               </h3>
 
-              <p className="text-sm text-[#D5A66D]/95 font-medium">
+              <p className="text-sm text-[#C7C7C7]/95 font-medium">
                 Your vote has been recorded.
               </p>
 
-              <p className="text-xs sm:text-sm text-[#D5A66D]/85">
+              <p className="text-xs sm:text-sm text-[#C7C7C7]/85">
                 Thank you for participating in the UP public opinion poll.
               </p>
             </div>
@@ -493,14 +493,14 @@ export function VoteModal({
                 href={`https://wa.me/?text=${whatsappText}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#D5A66D]/55 text-center text-sm font-medium text-[#D5A66D] hover:bg-[#D5A66D]/10 transition-colors flex items-center justify-center"
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md border border-[#C7C7C7]/55 text-center text-sm font-medium text-[#C7C7C7] hover:bg-[#C7C7C7]/10 transition-colors flex items-center justify-center"
               >
                 Share on WhatsApp
               </a>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 py-2.5 rounded-md bg-[#C7C7C7] text-[#252525] text-sm font-semibold hover:bg-[#C7C7C7]/90 transition-colors cursor-pointer"
               >
                 Close
               </button>

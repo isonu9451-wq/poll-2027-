@@ -32,8 +32,8 @@ export function TopThreeLeaderboard({
       ? 'w-40 h-40 sm:w-48 sm:h-48 lg:w-56 lg:h-56'
       : 'w-28 h-28 sm:w-36 sm:h-36 lg:w-44 lg:h-44';
     const ringClass = isFirst
-      ? 'border-2 border-[#D5A66D]'
-      : 'border border-[#D5A66D]/55';
+      ? 'border-2 border-[#C7C7C7]'
+      : 'border border-[#C7C7C7]/55';
 
     const gridPositionClass = isFirst
       ? 'col-span-2 md:col-span-1 md:order-2 md:-translate-y-4'
@@ -42,8 +42,8 @@ export function TopThreeLeaderboard({
         : 'col-span-1 md:order-3';
 
     const rankLabelClass = isFirst
-      ? 'bg-[#D5A66D] text-[#25445A] border border-[#D5A66D] px-3.5 py-1 rounded-sm text-sm sm:text-base font-mono font-bold tracking-[0.14em] uppercase tabular-nums'
-      : 'bg-[#D5A66D]/15 text-[#D5A66D] border border-[#D5A66D]/75 px-3 py-1 rounded-sm text-sm sm:text-base font-mono font-bold tracking-[0.12em] uppercase tabular-nums';
+      ? 'bg-[#C7C7C7] text-[#252525] border border-[#C7C7C7] px-3.5 py-1 rounded-sm text-sm sm:text-base font-mono font-bold tracking-[0.14em] uppercase tabular-nums'
+      : 'bg-[#C7C7C7]/15 text-[#C7C7C7] border border-[#C7C7C7]/75 px-3 py-1 rounded-sm text-sm sm:text-base font-mono font-bold tracking-[0.12em] uppercase tabular-nums';
 
     return (
       <motion.div
@@ -61,7 +61,7 @@ export function TopThreeLeaderboard({
           type="button"
           onClick={() => onSelectCandidate(candidate)}
           aria-label={`View profile for ${candidate.name}`}
-          className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-[#D5A66D] cursor-pointer"
+          className="group relative rounded-full focus-visible:outline-2 focus-visible:outline-[#C7C7C7] cursor-pointer"
         >
           <CandidateAvatar
             src={candidate.photoUrl}
@@ -72,7 +72,7 @@ export function TopThreeLeaderboard({
         </button>
 
         <div className="mt-3 sm:mt-4 w-full max-w-[260px]">
-          <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-semibold text-[#D5A66D] leading-snug">
+          <h2 className="font-display text-lg sm:text-xl lg:text-2xl font-semibold text-[#C7C7C7] leading-snug">
             <button
               type="button"
               onClick={() => onSelectCandidate(candidate)}
@@ -81,18 +81,18 @@ export function TopThreeLeaderboard({
               {candidate.name}
             </button>
           </h2>
-          <p className="mt-0.5 text-xs sm:text-sm text-[#D5A66D]/85 leading-snug">
+          <p className="mt-0.5 text-xs sm:text-sm text-[#C7C7C7]/85 leading-snug">
             {candidate.party}
           </p>
 
-          <div className="mt-2.5 flex items-center justify-center gap-2 font-mono text-xs sm:text-sm text-[#D5A66D] tabular-nums">
-            <span className="text-sm sm:text-base font-bold text-[#D5A66D]">
+          <div className="mt-2.5 flex items-center justify-center gap-2 font-mono text-xs sm:text-sm text-[#C7C7C7] tabular-nums">
+            <span className="text-sm sm:text-base font-bold text-[#C7C7C7]">
               {candidate.percentage.toFixed(1)}%
             </span>
-            <span aria-hidden="true" className="text-[#D5A66D]/45">
+            <span aria-hidden="true" className="text-[#C7C7C7]/45">
               ·
             </span>
-            <span className="text-[#D5A66D]/90">
+            <span className="text-[#C7C7C7]/90">
               {candidate.votes.toLocaleString('en-IN')}{' '}
               {candidate.votes === 1 ? 'vote' : 'votes'}
             </span>
@@ -101,10 +101,10 @@ export function TopThreeLeaderboard({
           {/* Crisp Share Indicator */}
           <div
             aria-hidden="true"
-            className="mt-1.5 mx-auto w-36 sm:w-44 h-1.5 rounded-full bg-[#D5A66D]/20 overflow-hidden"
+            className="mt-1.5 mx-auto w-36 sm:w-44 h-1.5 rounded-full bg-[#C7C7C7]/20 overflow-hidden"
           >
             <div
-              className="h-full bg-[#D5A66D] transition-all duration-500"
+              className="h-full bg-[#C7C7C7] transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(0, candidate.percentage))}%` }}
             />
           </div>
@@ -118,9 +118,9 @@ export function TopThreeLeaderboard({
           className={`mt-3.5 min-h-[44px] px-7 py-2.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
             pollOpen
               ? isFirst
-                ? 'bg-[#D5A66D] text-[#25445A] hover:bg-[#D5A66D]/90 cursor-pointer'
-                : 'border border-[#D5A66D]/70 text-[#D5A66D] hover:bg-[#D5A66D] hover:text-[#25445A] cursor-pointer'
-              : 'border border-[#D5A66D]/25 text-[#D5A66D]/50 cursor-not-allowed'
+                ? 'bg-[#C7C7C7] text-[#252525] hover:bg-[#C7C7C7]/90 cursor-pointer'
+                : 'border border-[#C7C7C7]/70 text-[#C7C7C7] hover:bg-[#C7C7C7] hover:text-[#252525] cursor-pointer'
+              : 'border border-[#C7C7C7]/25 text-[#C7C7C7]/50 cursor-not-allowed'
           }`}
         >
           {pollOpen ? 'Vote' : 'Poll Closed'}

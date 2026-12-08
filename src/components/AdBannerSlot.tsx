@@ -101,13 +101,13 @@ export function AdBannerSlot({ placement }: AdBannerSlotProps) {
       className={`w-full ${spacingClass}`}
     >
       <div className="flex items-center justify-between mb-1 px-0.5">
-        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#D5A66D]/80">
+        <span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#C7C7C7]/80">
           Advertisement
         </span>
       </div>
 
       {isConfigured ? (
-        <div className="w-full min-h-[64px] sm:min-h-[90px] rounded-md border border-[#D5A66D]/25 bg-[#25445A] overflow-hidden flex items-center justify-center">
+        <div className="w-full min-h-[64px] sm:min-h-[90px] rounded-md border border-[#C7C7C7]/25 bg-[#252525] overflow-hidden flex items-center justify-center">
           <ins
             className="adsbygoogle block w-full"
             data-ad-client={clientId}
@@ -119,7 +119,7 @@ export function AdBannerSlot({ placement }: AdBannerSlotProps) {
       ) : (
         <div
           aria-label="Empty advertisement placeholder"
-          className="w-full h-[56px] sm:h-[72px] rounded-md border border-dashed border-[#D5A66D]/30 bg-[#D5A66D]/[0.04]"
+          className="w-full h-[56px] sm:h-[72px] rounded-md border border-dashed border-[#C7C7C7]/30 bg-[#C7C7C7]/[0.04]"
         />
       )}
     </aside>

@@ -6,17 +6,17 @@ import type { RankedCandidate } from '../shared/pollLogic';
 export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
   return (
     <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-10">
-      <header className="pb-6 border-b border-[#D5A66D]/25">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+      <header className="pb-6 border-b border-[#C7C7C7]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#C7C7C7]/80">
           Uttar Pradesh 2027 · Unofficial Public Opinion Poll
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#C7C7C7]">
           About This Public-Opinion Poll
         </h1>
       </header>
 
-      <section className="space-y-4 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed max-w-prose">
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
+      <section className="space-y-4 text-sm sm:text-base text-[#C7C7C7]/90 leading-relaxed max-w-prose">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7]">
           Purpose &amp; Scope
         </h2>
         <p>
@@ -33,13 +33,13 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
         </p>
       </section>
 
-      <section className="space-y-4 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed max-w-prose">
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D]">
+      <section className="space-y-4 text-sm sm:text-base text-[#C7C7C7]/90 leading-relaxed max-w-prose">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7]">
           Poll Transparency &amp; OTP Verification Safeguards
         </h2>
-        <ul className="space-y-3 border-t border-[#D5A66D]/25 pt-4">
+        <ul className="space-y-3 border-t border-[#C7C7C7]/25 pt-4">
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">01</span>
+            <span className="font-mono text-xs text-[#C7C7C7]/80 mt-1">01</span>
             <span>
               <strong>Exact Percentage Formula &amp; Seeded Disclosure:</strong>{' '}
               Every percentage is calculated dynamically from database totals
@@ -54,7 +54,7 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">02</span>
+            <span className="font-mono text-xs text-[#C7C7C7]/80 mt-1">02</span>
             <span>
               <strong>Server-Side OTP &amp; One-Vote-Per-Contact Limit:</strong>{' '}
               Votes require a single-use 6-digit OTP sent to a 10-digit Indian
@@ -64,7 +64,7 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
             </span>
           </li>
           <li className="flex items-start gap-3">
-            <span className="font-mono text-xs text-[#D5A66D]/80 mt-1">03</span>
+            <span className="font-mono text-xs text-[#C7C7C7]/80 mt-1">03</span>
             <span>
               <strong>Strict Privacy Protection:</strong> Mobile numbers, email
               addresses, and individual voting records are never exposed to the
@@ -74,8 +74,8 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
         </ul>
       </section>
 
-      <section className="space-y-3 text-xs sm:text-sm text-[#D5A66D]/85 border-t border-[#D5A66D]/25 pt-6 max-w-prose">
-        <h2 className="font-display text-lg font-semibold text-[#D5A66D]">
+      <section className="space-y-3 text-xs sm:text-sm text-[#C7C7C7]/85 border-t border-[#C7C7C7]/25 pt-6 max-w-prose">
+        <h2 className="font-display text-lg font-semibold text-[#C7C7C7]">
           Official Disclaimer
         </h2>
         <p>
@@ -87,8 +87,8 @@ export function AboutPage({ candidates }: { candidates: RankedCandidate[] }) {
       </section>
 
       {candidates.length > 0 && (
-        <section className="space-y-2 text-xs text-[#D5A66D]/80 border-t border-[#D5A66D]/25 pt-6">
-          <h2 className="font-mono uppercase tracking-wider text-[#D5A66D]/90">
+        <section className="space-y-2 text-xs text-[#C7C7C7]/80 border-t border-[#C7C7C7]/25 pt-6">
+          <h2 className="font-mono uppercase tracking-wider text-[#C7C7C7]/90">
             Portrait Attributions
           </h2>
           <ul className="space-y-1">
@@ -137,33 +137,33 @@ export function ContactPage() {
 
   return (
     <section className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <header className="pb-6 border-b border-[#D5A66D]/25">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+      <header className="pb-6 border-b border-[#C7C7C7]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#C7C7C7]/80">
           Editorial &amp; Corrections Desk
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#C7C7C7]">
           Contact Us
         </h1>
-        <p className="mt-2 text-sm text-[#D5A66D]/85">
+        <p className="mt-2 text-sm text-[#C7C7C7]/85">
           Submit profile corrections, candidate photo licensing notices, or
           platform inquiries for Uttar Pradesh 2027.
         </p>
       </header>
 
       {submitted ? (
-        <div className="mt-8 p-6 rounded-lg border border-[#D5A66D]/40 bg-[#D5A66D]/[0.06] space-y-3">
-          <div className="flex items-center gap-2 text-[#D5A66D] font-semibold">
+        <div className="mt-8 p-6 rounded-lg border border-[#C7C7C7]/40 bg-[#C7C7C7]/[0.06] space-y-3">
+          <div className="flex items-center gap-2 text-[#C7C7C7] font-semibold">
             <Check className="w-5 h-5" aria-hidden="true" />
             <span>Message Received</span>
           </div>
-          <p className="text-sm text-[#D5A66D]/90">
+          <p className="text-sm text-[#C7C7C7]/90">
             Thank you for contacting the Uttar Pradesh 2027 Public Poll team. Your
             submission has been recorded for review.
           </p>
           <button
             type="button"
             onClick={() => setSubmitted(false)}
-            className="min-h-[40px] px-4 py-2 rounded-md border border-[#D5A66D]/45 text-xs font-medium text-[#D5A66D] hover:border-[#D5A66D] cursor-pointer"
+            className="min-h-[40px] px-4 py-2 rounded-md border border-[#C7C7C7]/45 text-xs font-medium text-[#C7C7C7] hover:border-[#C7C7C7] cursor-pointer"
           >
             Send Another Message
           </button>
@@ -173,7 +173,7 @@ export function ContactPage() {
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-md border border-[#D5A66D]/55 bg-[#D5A66D]/12 text-sm text-[#D5A66D]"
+              className="p-3 rounded-md border border-[#C7C7C7]/55 bg-[#C7C7C7]/12 text-sm text-[#C7C7C7]"
             >
               {error}
             </div>
@@ -183,7 +183,7 @@ export function ContactPage() {
             <div>
               <label
                 htmlFor="contact-name"
-                className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
+                className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85 mb-1.5"
               >
                 Full Name
               </label>
@@ -193,14 +193,14 @@ export function ContactPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#252525] border border-[#C7C7C7]/40 text-[#C7C7C7] text-sm focus:border-[#C7C7C7]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="contact-email"
-                className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
+                className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85 mb-1.5"
               >
                 Email Address
               </label>
@@ -210,7 +210,7 @@ export function ContactPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#252525] border border-[#C7C7C7]/40 text-[#C7C7C7] text-sm focus:border-[#C7C7C7]"
               />
             </div>
           </div>
@@ -218,7 +218,7 @@ export function ContactPage() {
           <div>
             <label
               htmlFor="contact-subject"
-              className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
+              className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85 mb-1.5"
             >
               Subject
             </label>
@@ -228,14 +228,14 @@ export function ContactPage() {
               required
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-md bg-[#252525] border border-[#C7C7C7]/40 text-[#C7C7C7] text-sm focus:border-[#C7C7C7]"
             />
           </div>
 
           <div>
             <label
               htmlFor="contact-message"
-              className="block text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 mb-1.5"
+              className="block text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85 mb-1.5"
             >
               Message
             </label>
@@ -245,14 +245,14 @@ export function ContactPage() {
               required
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-md bg-[#25445A] border border-[#D5A66D]/40 text-[#D5A66D] text-sm focus:border-[#D5A66D]"
+              className="w-full px-3.5 py-2.5 rounded-md bg-[#252525] border border-[#C7C7C7]/40 text-[#C7C7C7] text-sm focus:border-[#C7C7C7]"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#D5A66D] text-[#25445A] text-sm font-semibold hover:bg-[#D5A66D]/90 disabled:opacity-50 transition-colors cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#C7C7C7] text-[#252525] text-sm font-semibold hover:bg-[#C7C7C7]/90 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loading ? 'Sending...' : 'Send Message'}
           </button>
@@ -264,12 +264,12 @@ export function ContactPage() {
 
 export function PrivacyPolicyPage() {
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed">
-      <header className="pb-6 border-b border-[#D5A66D]/25">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#C7C7C7]/90 leading-relaxed">
+      <header className="pb-6 border-b border-[#C7C7C7]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#C7C7C7]/80">
           Contact Protection &amp; Poll Privacy
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#C7C7C7]">
           Privacy Policy
         </h1>
       </header>
@@ -282,7 +282,7 @@ export function PrivacyPolicyPage() {
           public opinion poll.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           1. Contact Collection &amp; OTP Verification
         </h2>
         <p>
@@ -294,7 +294,7 @@ export function PrivacyPolicyPage() {
           Firebase Firestore record.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           2. How Contact Details Are Used
         </h2>
         <p>
@@ -305,7 +305,7 @@ export function PrivacyPolicyPage() {
           campaigning or commercial messaging.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           3. Public Privacy &amp; Advertising Separation
         </h2>
         <p>
@@ -316,7 +316,7 @@ export function PrivacyPolicyPage() {
           individual political choices, mobile numbers, or email addresses.
         </p>
 
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           4. Contact Form Submissions
         </h2>
         <p>
@@ -331,12 +331,12 @@ export function PrivacyPolicyPage() {
 
 export function TermsPage() {
   return (
-    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#D5A66D]/90 leading-relaxed">
-      <header className="pb-6 border-b border-[#D5A66D]/25">
-        <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/80">
+    <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-6 text-sm sm:text-base text-[#C7C7C7]/90 leading-relaxed">
+      <header className="pb-6 border-b border-[#C7C7C7]/25">
+        <div className="font-mono text-xs uppercase tracking-widest text-[#C7C7C7]/80">
           Platform Usage Rules
         </div>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#D5A66D]">
+        <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#C7C7C7]">
           Terms &amp; Conditions
         </h1>
       </header>
@@ -347,7 +347,7 @@ export function TermsPage() {
           <strong>Who Should Lead Uttar Pradesh? – Uttar Pradesh 2027</strong>,
           you agree to the following platform rules:
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           1. Unofficial Public-Opinion Poll Only
         </h2>
         <p>
@@ -355,7 +355,7 @@ export function TermsPage() {
           for Uttar Pradesh. Results are not an election prediction, official
           election count, statutory voter roll, or party nomination list.
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           2. Fair Participation &amp; One Vote Per Verified Contact
         </h2>
         <p>
@@ -363,7 +363,7 @@ export function TermsPage() {
           email address per poll. Automated bots, scripts, or bulk fabricated
           submissions are strictly prohibited.
         </p>
-        <h2 className="font-display text-xl font-semibold text-[#D5A66D] pt-2">
+        <h2 className="font-display text-xl font-semibold text-[#C7C7C7] pt-2">
           3. Editorial Accuracy
         </h2>
         <p>

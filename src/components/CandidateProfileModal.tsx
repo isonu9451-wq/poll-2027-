@@ -38,15 +38,15 @@ export function CandidateProfileModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="candidate-profile-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#25445A]/95 md:bg-[#25445A]/85 md:backdrop-blur-xs md:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#252525]/95 md:bg-[#252525]/85 md:backdrop-blur-xs md:p-6 overflow-y-auto"
     >
-      <div className="relative w-full min-h-screen md:min-h-0 md:max-w-3xl md:max-h-[90vh] overflow-y-auto bg-[#25445A] md:border md:border-[#D5A66D]/35 md:rounded-lg p-5 sm:p-8 pb-10 text-[#D5A66D]">
+      <div className="relative w-full min-h-screen md:min-h-0 md:max-w-3xl md:max-h-[90vh] overflow-y-auto bg-[#252525] md:border md:border-[#C7C7C7]/35 md:rounded-lg p-5 sm:p-8 pb-10 text-[#C7C7C7]">
         {/* Top bar inside profile view */}
-        <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#D5A66D]/25">
+        <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#C7C7C7]/25">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#D5A66D]/85 hover:text-[#D5A66D] min-h-[40px] cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#C7C7C7]/85 hover:text-[#C7C7C7] min-h-[40px] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 md:hidden" aria-hidden="true" />
             <span>Back to Leaderboard</span>
@@ -56,57 +56,57 @@ export function CandidateProfileModal({
             type="button"
             onClick={onClose}
             aria-label="Close candidate profile"
-            className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-md border border-[#D5A66D]/35 text-[#D5A66D]/85 hover:text-[#D5A66D] hover:border-[#D5A66D]/60 transition-colors cursor-pointer"
+            className="hidden md:inline-flex items-center justify-center w-10 h-10 rounded-md border border-[#C7C7C7]/35 text-[#C7C7C7]/85 hover:text-[#C7C7C7] hover:border-[#C7C7C7]/60 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Profile Hero */}
-        <div className="mt-6 flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-[#D5A66D]/25">
+        <div className="mt-6 flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-[#C7C7C7]/25">
           <CandidateAvatar
             src={candidate.photoUrl}
             name={candidate.name}
             sizeClass="w-32 h-32 sm:w-36 sm:h-36"
-            ringClass="border-2 border-[#D5A66D]/65"
+            ringClass="border-2 border-[#C7C7C7]/65"
           />
 
           <div className="flex-1 text-center sm:text-left">
-            <div className="font-mono text-xs uppercase tracking-widest text-[#D5A66D]/85 tabular-nums">
+            <div className="font-mono text-xs uppercase tracking-widest text-[#C7C7C7]/85 tabular-nums">
               Rank #{String(candidate.rank).padStart(2, '0')} ·{' '}
               {candidate.constituency || 'Uttar Pradesh'}
             </div>
 
             <h2
               id="candidate-profile-title"
-              className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#D5A66D]"
+              className="mt-1.5 font-display text-2xl sm:text-3xl font-semibold text-[#C7C7C7]"
             >
               {candidate.name}
             </h2>
 
-            <p className="mt-1 text-sm sm:text-base text-[#D5A66D]/90">
+            <p className="mt-1 text-sm sm:text-base text-[#C7C7C7]/90">
               {candidate.party}
             </p>
 
             {/* Live Stats Row */}
             <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-6 text-sm font-mono tabular-nums">
               <div>
-                <div className="text-xs text-[#D5A66D]/80 uppercase">Share</div>
-                <div className="text-lg font-semibold text-[#D5A66D]">
+                <div className="text-xs text-[#C7C7C7]/80 uppercase">Share</div>
+                <div className="text-lg font-semibold text-[#C7C7C7]">
                   {candidate.percentage.toFixed(1)}%
                 </div>
               </div>
-              <div className="h-8 w-px bg-[#D5A66D]/25" aria-hidden="true" />
+              <div className="h-8 w-px bg-[#C7C7C7]/25" aria-hidden="true" />
               <div>
-                <div className="text-xs text-[#D5A66D]/80 uppercase">Submitted Votes</div>
-                <div className="text-lg font-semibold text-[#D5A66D]">
+                <div className="text-xs text-[#C7C7C7]/80 uppercase">Submitted Votes</div>
+                <div className="text-lg font-semibold text-[#C7C7C7]">
                   {candidate.votes.toLocaleString('en-IN')}
                 </div>
               </div>
-              <div className="h-8 w-px bg-[#D5A66D]/25" aria-hidden="true" />
+              <div className="h-8 w-px bg-[#C7C7C7]/25" aria-hidden="true" />
               <div>
-                <div className="text-xs text-[#D5A66D]/80 uppercase">Standing</div>
-                <div className="text-lg font-semibold text-[#D5A66D]">
+                <div className="text-xs text-[#C7C7C7]/80 uppercase">Standing</div>
+                <div className="text-lg font-semibold text-[#C7C7C7]">
                   #{candidate.rank}
                 </div>
               </div>
@@ -119,8 +119,8 @@ export function CandidateProfileModal({
                 onClick={() => onVote(candidate)}
                 className={`min-h-[44px] px-6 py-2.5 rounded-md text-sm font-semibold transition-colors whitespace-nowrap ${
                   pollOpen
-                    ? 'bg-[#D5A66D] text-[#25445A] hover:bg-[#D5A66D]/90 cursor-pointer'
-                    : 'border border-[#D5A66D]/25 text-[#D5A66D]/50 cursor-not-allowed'
+                    ? 'bg-[#C7C7C7] text-[#252525] hover:bg-[#C7C7C7]/90 cursor-pointer'
+                    : 'border border-[#C7C7C7]/25 text-[#C7C7C7]/50 cursor-not-allowed'
                 }`}
               >
                 {pollOpen ? `Vote for ${candidate.name}` : 'Voting Closed'}
@@ -129,7 +129,7 @@ export function CandidateProfileModal({
               <button
                 type="button"
                 onClick={() => onShareCandidate(candidate)}
-                className="min-h-[44px] px-4 py-2.5 rounded-md border border-[#D5A66D]/40 text-[#D5A66D] text-sm font-medium hover:border-[#D5A66D]/70 transition-colors inline-flex items-center gap-2 cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-md border border-[#C7C7C7]/40 text-[#C7C7C7] text-sm font-medium hover:border-[#C7C7C7]/70 transition-colors inline-flex items-center gap-2 cursor-pointer"
               >
                 <Share2 className="w-4 h-4" aria-hidden="true" />
                 <span>Share Profile</span>
@@ -141,30 +141,30 @@ export function CandidateProfileModal({
         {/* Profile Details */}
         <div className="mt-6 space-y-6 text-sm sm:text-base leading-relaxed">
           <div>
-            <h3 className="text-xs font-mono uppercase tracking-widest text-[#D5A66D]/80 mb-2">
+            <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
               Short Biography
             </h3>
-            <p className="text-[#D5A66D]/95 max-w-prose">{candidate.shortBio}</p>
+            <p className="text-[#C7C7C7]/95 max-w-prose">{candidate.shortBio}</p>
           </div>
 
           <div>
-            <h3 className="text-xs font-mono uppercase tracking-widest text-[#D5A66D]/80 mb-2">
+            <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
               Political Background
             </h3>
-            <p className="text-[#D5A66D]/90 max-w-prose">
+            <p className="text-[#C7C7C7]/90 max-w-prose">
               {candidate.politicalBackground}
             </p>
           </div>
 
           {candidate.previousPositions.length > 0 && (
             <div>
-              <h3 className="text-xs font-mono uppercase tracking-widest text-[#D5A66D]/80 mb-2">
+              <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
                 Previous & Current Public Positions
               </h3>
-              <ul className="space-y-2 border-t border-[#D5A66D]/20 pt-3">
+              <ul className="space-y-2 border-t border-[#C7C7C7]/20 pt-3">
                 {candidate.previousPositions.map((pos, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-[#D5A66D]/90">
-                    <span className="font-mono text-xs text-[#D5A66D]/75 mt-1 tabular-nums">
+                  <li key={idx} className="flex items-start gap-3 text-[#C7C7C7]/90">
+                    <span className="font-mono text-xs text-[#C7C7C7]/75 mt-1 tabular-nums">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span>{pos}</span>
@@ -176,13 +176,13 @@ export function CandidateProfileModal({
 
           {candidate.achievements.length > 0 && (
             <div>
-              <h3 className="text-xs font-mono uppercase tracking-widest text-[#D5A66D]/80 mb-2">
+              <h3 className="text-xs font-mono uppercase tracking-widest text-[#C7C7C7]/80 mb-2">
                 Documented Public Record
               </h3>
-              <ul className="space-y-2 border-t border-[#D5A66D]/20 pt-3">
+              <ul className="space-y-2 border-t border-[#C7C7C7]/20 pt-3">
                 {candidate.achievements.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-3 text-[#D5A66D]/90">
-                    <span className="font-mono text-xs text-[#D5A66D]/75 mt-1">
+                  <li key={idx} className="flex items-start gap-3 text-[#C7C7C7]/90">
+                    <span className="font-mono text-xs text-[#C7C7C7]/75 mt-1">
                       —
                     </span>
                     <span>{item}</span>
@@ -192,7 +192,7 @@ export function CandidateProfileModal({
             </div>
           )}
 
-          <div className="pt-4 border-t border-[#D5A66D]/20 text-xs text-[#D5A66D]/80 space-y-1">
+          <div className="pt-4 border-t border-[#C7C7C7]/20 text-xs text-[#C7C7C7]/80 space-y-1">
             <p>
               Public-choice profile note: Inclusion in this Uttar Pradesh 2027
               opinion poll does not indicate an official Chief Ministerial

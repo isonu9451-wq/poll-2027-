@@ -1,110 +1,56 @@
 {
   "entities": {
-    "Poll": {
-      "title": "Poll",
-      "description": "Public opinion poll configuration and open/closed status for Uttar Pradesh 2027.",
+    "CandidateTally": {
+      "title": "CandidateTally",
+      "description": "Public aggregated verified vote counter per UP 2027 candidate.",
       "type": "object",
       "properties": {
-        "pollId": {
+        "candidateId": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
+          "enum": ["akhilesh", "yogi", "mayawati", "azad", "aradhana", "owaisi"]
         },
-        "title": {
+        "verifiedVotes": {
+          "type": "integer"
+        },
+        "lastVoteId": {
           "type": "string",
-          "minLength": 3,
-          "maxLength": 140
-        },
-        "subtitle": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 180
-        },
-        "isOpen": {
-          "type": "boolean"
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[0-9]{10,32}$"
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["pollId", "title", "subtitle", "isOpen", "updatedAt"]
+      "required": ["candidateId", "verifiedVotes", "lastVoteId", "updatedAt"]
     },
-    "Candidate": {
-      "title": "Candidate",
-      "description": "Public UP Chief Minister candidate profile displayed in the poll.",
+    "DistrictStat": {
+      "title": "DistrictStat",
+      "description": "Aggregated verified vote counts by candidate for one of the 75 Uttar Pradesh districts.",
       "type": "object",
       "properties": {
-        "candidateId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "numericId": {
-          "type": "integer"
-        },
-        "slug": {
+        "districtSlug": {
           "type": "string",
           "minLength": 2,
-          "maxLength": 120,
+          "maxLength": 64,
           "pattern": "^[a-z0-9-]+$"
         },
-        "name": {
+        "region": {
           "type": "string",
-          "minLength": 2,
-          "maxLength": 120
+          "enum": ["Paschim UP", "Rohilkhand", "Braj", "Awadh", "Bundelkhand", "Purvanchal"]
         },
-        "party": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 140
-        },
-        "partyShort": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 24
-        },
-        "photoUrl": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 500
-        },
-        "photoAttribution": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 240
-        },
-        "shortBio": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 600
-        },
-        "politicalBackground": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 1500
-        },
-        "previousPositions": {
-          "type": "array"
-        },
-        "achievements": {
-          "type": "array"
-        },
-        "constituency": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "isActive": {
-          "type": "boolean"
-        },
-        "displayOrder": {
+        "totalVerifiedVotes": {
           "type": "integer"
         },
-        "seededSampleVotes": {
-          "type": "integer"
+        "candidateVotes": {
+          "type": "object"
+        },
+        "lastVoteId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[0-9]{10,32}$"
         },
         "updatedAt": {
           "type": "string",
@@ -112,179 +58,66 @@
         }
       },
       "required": [
-        "candidateId",
-        "numericId",
-        "slug",
-        "name",
-        "party",
-        "partyShort",
-        "photoUrl",
-        "photoAttribution",
-        "shortBio",
-        "politicalBackground",
-        "previousPositions",
-        "achievements",
-        "constituency",
-        "isActive",
-        "displayOrder",
-        "seededSampleVotes",
+        "districtSlug",
+        "region",
+        "totalVerifiedVotes",
+        "candidateVotes",
+        "lastVoteId",
         "updatedAt"
       ]
     },
-    "CandidateTally": {
-      "title": "CandidateTally",
-      "description": "Public aggregated vote counter per candidate with no individual voter information.",
+    "GoogleVoteRecord": {
+      "title": "GoogleVoteRecord",
+      "description": "Owner-only Google-verified ballot record keyed by Google account sub ID enforcing one vote per account.",
       "type": "object",
       "properties": {
-        "pollId": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "candidateId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "votes": {
-          "type": "integer"
-        },
-        "lastBallotId": {
-          "type": "string",
-          "minLength": 16,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["pollId", "candidateId", "votes", "lastBallotId", "updatedAt"]
-    },
-    "VoteRecord": {
-      "title": "VoteRecord",
-      "description": "Protected individual OTP-verified vote storing contact type, normalized mobile or email contact, candidate selection, poll ID, OTP proof ID, and server timestamp. Readable only by authorized administrators.",
-      "type": "object",
-      "properties": {
-        "voterKey": {
+        "googleSub": {
           "type": "string",
           "minLength": 10,
-          "maxLength": 64,
-          "pattern": "^([6-9][0-9]{9}|e_[a-f0-9]{48})$"
-        },
-        "contactType": {
-          "type": "string",
-          "enum": ["mobile", "email"]
-        },
-        "contactValue": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 160
-        },
-        "mobileNumber": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 10
-        },
-        "emailAddress": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 160
+          "maxLength": 32,
+          "pattern": "^[0-9]{10,32}$"
         },
         "candidateId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
+          "enum": ["akhilesh", "yogi", "mayawati", "azad", "aradhana", "owaisi"]
         },
-        "candidateName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120
+        "age": {
+          "type": "integer"
         },
-        "pollId": {
+        "districtSlug": {
           "type": "string",
           "minLength": 2,
           "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
+          "pattern": "^[a-z0-9-]+$"
         },
-        "ballotId": {
+        "region": {
+          "type": "string",
+          "enum": ["Paschim UP", "Rohilkhand", "Braj", "Awadh", "Bundelkhand", "Purvanchal"]
+        },
+        "voteProofId": {
           "type": "string",
           "minLength": 16,
           "maxLength": 64,
           "pattern": "^[a-zA-Z0-9_-]+$"
         },
-        "otpVerified": {
-          "type": "boolean"
-        },
-        "otpProofId": {
-          "type": "string",
-          "minLength": 16,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "submittedAt": {
+        "createdAt": {
           "type": "string",
           "format": "date-time"
         }
       },
       "required": [
-        "voterKey",
-        "contactType",
-        "contactValue",
-        "mobileNumber",
-        "emailAddress",
+        "googleSub",
         "candidateId",
-        "candidateName",
-        "pollId",
-        "ballotId",
-        "otpVerified",
-        "otpProofId",
-        "submittedAt"
+        "age",
+        "districtSlug",
+        "region",
+        "voteProofId",
+        "createdAt"
       ]
-    },
-    "BallotLock": {
-      "title": "BallotLock",
-      "description": "Write-only atomic ballot lock binding a single tally increment to a unique VoteRecord creation.",
-      "type": "object",
-      "properties": {
-        "ballotId": {
-          "type": "string",
-          "minLength": 16,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "pollId": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "candidateId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        },
-        "voterKey": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 64,
-          "pattern": "^([6-9][0-9]{9}|e_[a-f0-9]{48})$"
-        },
-        "submittedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["ballotId", "pollId", "candidateId", "voterKey", "submittedAt"]
     },
     "ContactMessage": {
       "title": "ContactMessage",
-      "description": "Visitor correction or inquiry submission readable only by authorized administrators.",
+      "description": "Editorial or user feedback submission readable only by administrators.",
       "type": "object",
       "properties": {
         "name": {
@@ -316,7 +149,7 @@
     },
     "AdminUser": {
       "title": "AdminUser",
-      "description": "Authorized administrator allowlist document keyed by Firebase Auth UID.",
+      "description": "Authorized administrator allowlist keyed by Firebase Auth UID.",
       "type": "object",
       "properties": {
         "uid": {
@@ -339,33 +172,25 @@
     }
   },
   "firestore": {
-    "/polls/{pollId}": {
-      "schema": { "$ref": "#/entities/Poll" },
-      "description": "Public poll configuration documents."
-    },
-    "/polls/{pollId}/candidates/{candidateId}": {
-      "schema": { "$ref": "#/entities/Candidate" },
-      "description": "Public UP CM candidate profiles for each poll."
-    },
-    "/polls/{pollId}/tallies/{candidateId}": {
+    "/candidates/{candidateId}": {
       "schema": { "$ref": "#/entities/CandidateTally" },
-      "description": "Public aggregated candidate vote counts with zero PII."
+      "description": "Public aggregated verified vote counters per candidate (no PII)."
     },
-    "/polls/{pollId}/votes/{voterKey}": {
-      "schema": { "$ref": "#/entities/VoteRecord" },
-      "description": "Protected OTP-verified vote records keyed by normalized 10-digit Indian mobile number or deterministic email hash, readable only by administrators."
+    "/districtStats/{districtSlug}": {
+      "schema": { "$ref": "#/entities/DistrictStat" },
+      "description": "Public aggregated verified vote counters across all 75 UP districts (no PII)."
     },
-    "/polls/{pollId}/ballots/{ballotId}": {
-      "schema": { "$ref": "#/entities/BallotLock" },
-      "description": "Write-only atomic lock documents binding tally increments to unique votes."
+    "/votes/{googleSub}": {
+      "schema": { "$ref": "#/entities/GoogleVoteRecord" },
+      "description": "Google-verified individual vote record keyed by Google account sub; readable only by the matching Google account or admin."
     },
     "/contact_messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
-      "description": "Contact form messages readable only by administrators."
+      "description": "Visitor contact submissions readable only by administrators."
     },
     "/admins/{adminId}": {
       "schema": { "$ref": "#/entities/AdminUser" },
-      "description": "Authorized admin role records."
+      "description": "Authorized administrator role documents."
     }
   }
 }

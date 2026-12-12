@@ -8,7 +8,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 2. Hardened Primitives & Role Helpers
+    // 2. Hardened Primitives & Identity Helpers
     function incoming() {
       return request.resource.data;
     }
@@ -22,26 +22,39 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidMessageId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidBallotId(id) {
-      return id is string && id.size() >= 16 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    function isValidGoogleSub(sub) {
+      return sub is string && sub.size() >= 10 && sub.size() <= 32 && sub.matches('^[0-9]{10,32}$');
     }
 
-    function isValidIndianMobile(mobile) {
-      return mobile is string && mobile.size() == 10 && mobile.matches('^[6-9][0-9]{9}$');
+    function isValidVoteProofId(proofId) {
+      return proofId is string && proofId.size() >= 16 && proofId.size() <= 64 && proofId.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function isValidEmail(email) {
-      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    function isValidCandidateId(cid) {
+      return cid is string &&
+             cid in ['akhilesh', 'yogi', 'mayawati', 'azad', 'aradhana', 'owaisi'];
     }
 
-    function isValidVoterKey(voterKey) {
-      return voterKey is string &&
-             voterKey.size() >= 10 &&
-             voterKey.size() <= 64 &&
-             (voterKey.matches('^[6-9][0-9]{9}$') || voterKey.matches('^e_[a-f0-9]{48}$'));
+    function isValidRegion(region) {
+      return region is string &&
+             region in ['Paschim UP', 'Rohilkhand', 'Braj', 'Awadh', 'Bundelkhand', 'Purvanchal'];
+    }
+
+    function isGoogleUser(googleSub) {
+      return isSignedIn() &&
+             isValidGoogleSub(googleSub) &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.firebase.sign_in_provider == 'google.com' &&
+             'google.com' in request.auth.token.firebase.identities &&
+             request.auth.token.firebase.identities['google.com'].size() > 0 &&
+             request.auth.token.firebase.identities['google.com'][0] == googleSub;
     }
 
     function isBootstrappedAdmin() {
@@ -58,139 +71,85 @@ service cloud.firestore {
       );
     }
 
-    // 3. Domain Relationship & Poll State Helpers
-    function isPollOpen(pollId) {
-      return (pollId == 'up-2027' && !exists(/databases/$(database)/documents/polls/$(pollId))) ||
-             (exists(/databases/$(database)/documents/polls/$(pollId)) &&
-              get(/databases/$(database)/documents/polls/$(pollId)).data.isOpen == true);
-    }
-
-    function isSeededCandidate(cid, cname) {
-      return (cid == '1' && cname == 'Yogi Adityanath') ||
-             (cid == '2' && cname == 'Akhilesh Yadav') ||
-             (cid == '3' && cname == 'Mayawati') ||
-             (cid == '4' && cname == 'Chandrashekhar Azad');
-    }
-
-    function isValidActiveCandidate(pollId, cid, cname) {
-      return (exists(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)) &&
-              get(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)).data.isActive == true &&
-              get(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)).data.name == cname) ||
-             (!exists(/databases/$(database)/documents/polls/$(pollId)/candidates/$(cid)) &&
-              pollId == 'up-2027' &&
-              isSeededCandidate(cid, cname));
-    }
-
-    // 4. Schema Validation Blueprints (Anti-Update-Gap & Strict Sizes)
-    function isValidPoll(data, pollId) {
-      return data.keys().hasAll(['pollId', 'title', 'subtitle', 'isOpen', 'updatedAt']) &&
-             data.keys().hasOnly(['pollId', 'title', 'subtitle', 'isOpen', 'updatedAt']) &&
-             isValidId(data.pollId) &&
-             data.pollId == pollId &&
-             data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
-             data.subtitle is string && data.subtitle.size() >= 3 && data.subtitle.size() <= 180 &&
-             data.isOpen is bool &&
-             data.updatedAt == request.time;
-    }
-
-    function isValidCandidate(data, cid) {
-      return data.keys().hasAll([
-               'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
-               'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
-               'previousPositions', 'achievements', 'constituency', 'isActive',
-               'displayOrder', 'seededSampleVotes', 'updatedAt'
-             ]) &&
-             data.keys().hasOnly([
-               'candidateId', 'numericId', 'slug', 'name', 'party', 'partyShort',
-               'photoUrl', 'photoAttribution', 'shortBio', 'politicalBackground',
-               'previousPositions', 'achievements', 'constituency', 'isActive',
-               'displayOrder', 'seededSampleVotes', 'updatedAt'
-             ]) &&
-             isValidId(data.candidateId) &&
+    // 3. Schema Validation Blueprints
+    function isValidCandidateTally(data, cid) {
+      return data.keys().hasAll(['candidateId', 'verifiedVotes', 'lastVoteId', 'updatedAt']) &&
+             data.keys().hasOnly(['candidateId', 'verifiedVotes', 'lastVoteId', 'updatedAt']) &&
+             isValidCandidateId(cid) &&
+             isValidCandidateId(data.candidateId) &&
              data.candidateId == cid &&
-             data.numericId is int && data.numericId >= 1 && data.numericId <= 1000000 &&
-             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9-]+$') &&
-             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
-             data.party is string && data.party.size() >= 2 && data.party.size() <= 140 &&
-             data.partyShort is string && data.partyShort.size() >= 1 && data.partyShort.size() <= 24 &&
-             data.photoUrl is string && data.photoUrl.size() >= 3 && data.photoUrl.size() <= 500 &&
-             data.photoAttribution is string && data.photoAttribution.size() <= 240 &&
-             data.shortBio is string && data.shortBio.size() >= 5 && data.shortBio.size() <= 600 &&
-             data.politicalBackground is string && data.politicalBackground.size() >= 5 && data.politicalBackground.size() <= 1500 &&
-             data.previousPositions is list && data.previousPositions.size() <= 20 &&
-             (data.previousPositions.size() == 0 || (data.previousPositions[0] is string && data.previousPositions[0].size() <= 240)) &&
-             data.achievements is list && data.achievements.size() <= 20 &&
-             (data.achievements.size() == 0 || (data.achievements[0] is string && data.achievements[0].size() <= 240)) &&
-             data.constituency is string && data.constituency.size() >= 1 && data.constituency.size() <= 120 &&
-             data.isActive is bool &&
-             data.displayOrder is int && data.displayOrder >= 1 && data.displayOrder <= 10000 &&
-             data.seededSampleVotes is int && data.seededSampleVotes >= 0 && data.seededSampleVotes <= 10000000 &&
+             data.verifiedVotes is int &&
+             data.verifiedVotes >= 0 &&
+             data.verifiedVotes <= 100000000 &&
+             isValidGoogleSub(data.lastVoteId) &&
              data.updatedAt == request.time;
     }
 
-    function isValidTally(data, pollId, cid) {
-      return data.keys().hasAll(['pollId', 'candidateId', 'votes', 'lastBallotId', 'updatedAt']) &&
-             data.keys().hasOnly(['pollId', 'candidateId', 'votes', 'lastBallotId', 'updatedAt']) &&
-             isValidId(data.pollId) && data.pollId == pollId &&
-             isValidId(data.candidateId) && data.candidateId == cid &&
-             data.votes is int && data.votes >= 0 && data.votes <= 100000000 &&
-             isValidBallotId(data.lastBallotId) &&
-             data.updatedAt == request.time;
+    function isValidCandidateVotesMap(votesMap, expectedTotal) {
+      return votesMap is map &&
+             votesMap.keys().hasAll(['akhilesh', 'yogi', 'mayawati', 'azad', 'aradhana', 'owaisi']) &&
+             votesMap.keys().hasOnly(['akhilesh', 'yogi', 'mayawati', 'azad', 'aradhana', 'owaisi']) &&
+             votesMap.akhilesh is int && votesMap.akhilesh >= 0 && votesMap.akhilesh <= 100000000 &&
+             votesMap.yogi is int && votesMap.yogi >= 0 && votesMap.yogi <= 100000000 &&
+             votesMap.mayawati is int && votesMap.mayawati >= 0 && votesMap.mayawati <= 100000000 &&
+             votesMap.azad is int && votesMap.azad >= 0 && votesMap.azad <= 100000000 &&
+             votesMap.aradhana is int && votesMap.aradhana >= 0 && votesMap.aradhana <= 100000000 &&
+             votesMap.owaisi is int && votesMap.owaisi >= 0 && votesMap.owaisi <= 100000000 &&
+             (votesMap.akhilesh + votesMap.yogi + votesMap.mayawati + votesMap.azad + votesMap.aradhana + votesMap.owaisi) == expectedTotal;
     }
 
-    function isValidVote(data, pollId, voterKey) {
+    function isMonotonicCandidateMapIncrement(prevMap, nextMap, votedCid) {
+      return isValidCandidateId(votedCid) &&
+             nextMap.akhilesh >= prevMap.akhilesh &&
+             nextMap.yogi >= prevMap.yogi &&
+             nextMap.mayawati >= prevMap.mayawati &&
+             nextMap.azad >= prevMap.azad &&
+             nextMap.aradhana >= prevMap.aradhana &&
+             nextMap.owaisi >= prevMap.owaisi &&
+             nextMap[votedCid] == prevMap[votedCid] + 1;
+    }
+
+    function isValidDistrictStat(data, districtSlug) {
       return data.keys().hasAll([
-               'voterKey', 'contactType', 'contactValue', 'mobileNumber',
-               'emailAddress', 'candidateId', 'candidateName', 'pollId',
-               'ballotId', 'otpVerified', 'otpProofId', 'submittedAt'
+               'districtSlug', 'region', 'totalVerifiedVotes',
+               'candidateVotes', 'lastVoteId', 'updatedAt'
              ]) &&
              data.keys().hasOnly([
-               'voterKey', 'contactType', 'contactValue', 'mobileNumber',
-               'emailAddress', 'candidateId', 'candidateName', 'pollId',
-               'ballotId', 'otpVerified', 'otpProofId', 'submittedAt'
+               'districtSlug', 'region', 'totalVerifiedVotes',
+               'candidateVotes', 'lastVoteId', 'updatedAt'
              ]) &&
-             isValidVoterKey(voterKey) &&
-             isValidVoterKey(data.voterKey) &&
-             data.voterKey == voterKey &&
-             data.contactType is string &&
-             data.contactType.size() >= 5 &&
-             data.contactType.size() <= 6 &&
-             (
-               (
-                 data.contactType == 'mobile' &&
-                 isValidIndianMobile(voterKey) &&
-                 isValidIndianMobile(data.contactValue) &&
-                 data.contactValue == voterKey &&
-                 data.mobileNumber == data.contactValue &&
-                 data.emailAddress is string && data.emailAddress == ''
-               ) ||
-               (
-                 data.contactType == 'email' &&
-                 voterKey.matches('^e_[a-f0-9]{48}$') &&
-                 isValidEmail(data.contactValue) &&
-                 data.emailAddress == data.contactValue &&
-                 data.mobileNumber is string && data.mobileNumber == ''
-               )
-             ) &&
-             isValidId(data.candidateId) &&
-             data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 120 &&
-             isValidId(data.pollId) && data.pollId == pollId &&
-             isValidBallotId(data.ballotId) &&
-             data.otpVerified is bool && data.otpVerified == true &&
-             isValidBallotId(data.otpProofId) &&
-             data.submittedAt == request.time;
+             isValidId(districtSlug) &&
+             isValidId(data.districtSlug) &&
+             data.districtSlug == districtSlug &&
+             isValidRegion(data.region) &&
+             data.totalVerifiedVotes is int &&
+             data.totalVerifiedVotes >= 0 &&
+             data.totalVerifiedVotes <= 100000000 &&
+             isValidCandidateVotesMap(data.candidateVotes, data.totalVerifiedVotes) &&
+             isValidGoogleSub(data.lastVoteId) &&
+             data.updatedAt == request.time;
     }
 
-    function isValidBallot(data, pollId, ballotId) {
-      return data.keys().hasAll(['ballotId', 'pollId', 'candidateId', 'voterKey', 'submittedAt']) &&
-             data.keys().hasOnly(['ballotId', 'pollId', 'candidateId', 'voterKey', 'submittedAt']) &&
-             isValidBallotId(ballotId) &&
-             isValidBallotId(data.ballotId) &&
-             data.ballotId == ballotId &&
-             isValidId(data.pollId) && data.pollId == pollId &&
-             isValidId(data.candidateId) &&
-             isValidVoterKey(data.voterKey) &&
-             data.submittedAt == request.time;
+    function isValidGoogleVote(data, googleSub) {
+      return data.keys().hasAll([
+               'googleSub', 'candidateId', 'age', 'districtSlug',
+               'region', 'voteProofId', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'googleSub', 'candidateId', 'age', 'districtSlug',
+               'region', 'voteProofId', 'createdAt'
+             ]) &&
+             isValidGoogleSub(googleSub) &&
+             isValidGoogleSub(data.googleSub) &&
+             data.googleSub == googleSub &&
+             isValidCandidateId(data.candidateId) &&
+             data.age is int &&
+             data.age >= 18 &&
+             data.age <= 99 &&
+             isValidId(data.districtSlug) &&
+             isValidRegion(data.region) &&
+             isValidVoteProofId(data.voteProofId) &&
+             data.createdAt == request.time;
     }
 
     function isValidContactMessage(data) {
@@ -206,100 +165,109 @@ service cloud.firestore {
     function isValidAdminUser(data, adminId) {
       return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
              data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
-             isValidId(adminId) &&
+             isValidMessageId(adminId) &&
              data.uid is string && data.uid == adminId &&
              data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
              data.createdAt == request.time;
     }
 
-    // 5. Public Poll Configuration (Zero PII)
-    match /polls/{pollId} {
-      allow get: if isValidId(pollId);
+    // 4. Public Candidate Tallies (Zero PII; Atomic Vote-Locked Increment)
+    match /candidates/{candidateId} {
+      allow get: if isValidCandidateId(candidateId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(pollId) && isValidPoll(incoming(), pollId);
-      allow update: if isValidPoll(incoming(), pollId) && isAdmin() && isValidId(pollId) && incoming().pollId == existing().pollId;
-      allow delete: if isAdmin() && isValidId(pollId);
-
-      // 6. Public Candidate Profiles (Zero PII)
-      match /candidates/{candidateId} {
-        allow get: if isValidId(pollId) && isValidId(candidateId);
-        allow list: if true;
-        allow create: if isAdmin() && isValidId(pollId) && isValidId(candidateId) && isValidCandidate(incoming(), candidateId);
-        allow update: if isValidCandidate(incoming(), candidateId) && isAdmin() && isValidId(pollId) && isValidId(candidateId) && incoming().candidateId == existing().candidateId;
-        allow delete: if isAdmin() && isValidId(pollId) && isValidId(candidateId);
-      }
-
-      // 7. Public Aggregated Candidate Tallies (Zero PII; Atomic Ballot-Locked Increment)
-      match /tallies/{candidateId} {
-        allow get: if isValidId(pollId) && isValidId(candidateId);
-        allow list: if true;
-        allow create: if isValidId(pollId) && isValidId(candidateId) && isValidTally(incoming(), pollId, candidateId) && (
-          isAdmin() || (
-            incoming().votes == 1 &&
-            !exists(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
-            existsAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
-            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.candidateId == candidateId &&
-            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.pollId == pollId
-          )
-        );
-        allow update: if isValidTally(incoming(), pollId, candidateId) && isValidId(pollId) && isValidId(candidateId) && (
-          isAdmin() || (
-            incoming().diff(existing()).affectedKeys().hasOnly(['votes', 'lastBallotId', 'updatedAt']) &&
-            incoming().votes == existing().votes + 1 &&
-            !exists(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
-            existsAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)) &&
-            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.candidateId == candidateId &&
-            getAfter(/databases/$(database)/documents/polls/$(pollId)/ballots/$(incoming().lastBallotId)).data.pollId == pollId
-          )
-        );
-        allow delete: if isAdmin() && isValidId(pollId) && isValidId(candidateId);
-      }
-
-      // 8. Protected Individual OTP-Verified Vote Records (Admin-Only Reads)
-      match /votes/{voterKey} {
-        allow get: if isAdmin() && isValidId(pollId) && isValidVoterKey(voterKey);
-        allow list: if isAdmin();
-        allow create: if isValidId(pollId) &&
-                      isValidVote(incoming(), pollId, voterKey) &&
-                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(voterKey)) &&
-                      isPollOpen(pollId) &&
-                      isValidActiveCandidate(pollId, incoming().candidateId, incoming().candidateName) &&
-                      getAfter(/databases/$(database)/documents/polls/$(pollId)/tallies/$(incoming().candidateId)).data.lastBallotId == incoming().ballotId;
-        allow update: if false;
-        allow delete: if false;
-      }
-
-      // 9. Write-Only Atomic Ballot Lock (No Client Reads Permitted)
-      match /ballots/{ballotId} {
-        allow get: if false;
-        allow list: if false;
-        allow create: if isValidId(pollId) &&
-                      isValidBallot(incoming(), pollId, ballotId) &&
-                      !exists(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)) &&
-                      existsAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)) &&
-                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)).data.ballotId == ballotId &&
-                      getAfter(/databases/$(database)/documents/polls/$(pollId)/votes/$(incoming().voterKey)).data.candidateId == incoming().candidateId;
-        allow update: if false;
-        allow delete: if false;
-      }
+      allow create: if isValidCandidateId(candidateId) &&
+                    isValidCandidateTally(incoming(), candidateId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          incoming().verifiedVotes == 1 &&
+          isGoogleUser(incoming().lastVoteId) &&
+          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId == candidateId
+        )
+      );
+      allow update: if isValidCandidateId(candidateId) &&
+                    isValidCandidateTally(incoming(), candidateId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['verifiedVotes', 'lastVoteId', 'updatedAt']) &&
+          incoming().verifiedVotes == existing().verifiedVotes + 1 &&
+          isGoogleUser(incoming().lastVoteId) &&
+          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId == candidateId
+        )
+      );
+      allow delete: if false;
     }
 
-    // 10. Contact Us Submissions (Create Public, Read Admin Only)
-    match /contact_messages/{messageId} {
-      allow get: if isAdmin() && isValidId(messageId);
+    // 5. Public District Aggregated Stats (Zero PII; Atomic Vote-Locked Increment)
+    match /districtStats/{districtSlug} {
+      allow get: if isValidId(districtSlug);
+      allow list: if true;
+      allow create: if isValidId(districtSlug) &&
+                    isValidDistrictStat(incoming(), districtSlug) && (
+        isAdmin() || (
+          isSignedIn() &&
+          incoming().totalVerifiedVotes == 1 &&
+          isGoogleUser(incoming().lastVoteId) &&
+          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.districtSlug == districtSlug &&
+          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.region == incoming().region &&
+          incoming().candidateVotes[getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId] == 1
+        )
+      );
+      allow update: if isValidId(districtSlug) &&
+                    isValidDistrictStat(incoming(), districtSlug) && (
+        isAdmin() || (
+          isSignedIn() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalVerifiedVotes', 'candidateVotes', 'lastVoteId', 'updatedAt']) &&
+          incoming().region == existing().region &&
+          incoming().totalVerifiedVotes == existing().totalVerifiedVotes + 1 &&
+          isGoogleUser(incoming().lastVoteId) &&
+          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
+          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.districtSlug == districtSlug &&
+          isMonotonicCandidateMapIncrement(
+            existing().candidateVotes,
+            incoming().candidateVotes,
+            getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId
+          )
+        )
+      );
+      allow delete: if false;
+    }
+
+    // 6. Google-Verified Vote Records (Owner-Only Get, Zero Public List, Immutable)
+    match /votes/{googleSub} {
+      allow get: if isValidGoogleSub(googleSub) && (isAdmin() || isGoogleUser(googleSub));
       allow list: if isAdmin();
-      allow create: if isValidId(messageId) && isValidContactMessage(incoming());
-      allow update: if isValidContactMessage(incoming()) && isAdmin() && isValidId(messageId);
-      allow delete: if isAdmin() && isValidId(messageId);
+      allow create: if isGoogleUser(googleSub) &&
+                    isValidGoogleVote(incoming(), googleSub) &&
+                    !exists(/databases/$(database)/documents/votes/$(googleSub)) &&
+                    getAfter(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.lastVoteId == googleSub &&
+                    getAfter(/databases/$(database)/documents/districtStats/$(incoming().districtSlug)).data.lastVoteId == googleSub;
+      allow update: if false;
+      allow delete: if false;
     }
 
-    // 11. Authorized Admins Allowlist
+    // 7. Contact Us Submissions (Create Public, Read Admin Only)
+    match /contact_messages/{messageId} {
+      allow get: if isAdmin() && isValidMessageId(messageId);
+      allow list: if isAdmin();
+      allow create: if isValidMessageId(messageId) && isValidContactMessage(incoming());
+      allow update: if isValidContactMessage(incoming()) && isAdmin() && isValidMessageId(messageId);
+      allow delete: if isAdmin() && isValidMessageId(messageId);
+    }
+
+    // 8. Authorized Admins Allowlist
     match /admins/{adminId} {
-      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow get: if isSignedIn() && isValidMessageId(adminId) && request.auth.uid == adminId;
       allow list: if isBootstrappedAdmin();
-      allow create: if isBootstrappedAdmin() && isValidId(adminId) && isValidAdminUser(incoming(), adminId);
-      allow update: if isValidAdminUser(incoming(), adminId) && isBootstrappedAdmin() && isValidId(adminId) && incoming().uid == existing().uid;
-      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+      allow create: if isBootstrappedAdmin() && isValidMessageId(adminId) && isValidAdminUser(incoming(), adminId);
+      allow update: if isValidAdminUser(incoming(), adminId) && isBootstrappedAdmin() && isValidMessageId(adminId) && incoming().uid == existing().uid;
+      allow delete: if isBootstrappedAdmin() && isValidMessageId(adminId);
     }
   }
 }

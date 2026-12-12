@@ -1,360 +1,329 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdBannerSlot } from './components/AdBannerSlot';
-import { AdminDashboard } from './components/AdminDashboard';
-import { CandidateProfileModal } from './components/CandidateProfileModal';
-import { RemainingCandidatesList } from './components/RemainingCandidatesList';
-import { ShareModal } from './components/ShareModal';
+import { useCallback, useEffect, useState } from 'react';
+import firebaseConfig from '../firebase-applet-config.json';
+import { CandidateProfileSheet } from './components/CandidateProfileSheet';
+import { DistrictResultsView } from './components/DistrictResultsView';
 import {
-  AboutPage,
-  ContactPage,
-  PrivacyPolicyPage,
-  TermsPage,
-} from './components/StaticPages';
-import { TopBar, type AppRoute } from './components/TopBar';
-import { TopThreeLeaderboard } from './components/TopThreeLeaderboard';
-import { VoteModal } from './components/VoteModal';
-import { subscribePublicPoll } from './lib/pollFirestore';
+  AboutView,
+  ContactView,
+  IosInstallDialog,
+  PrivacyView,
+  TermsView,
+} from './components/InfoViews';
+import { JanmatHeader, type ActiveOverlay } from './components/JanmatHeader';
+import { LeaderboardSection } from './components/LeaderboardSection';
+import { LiveStatusPill } from './components/LiveStatusPill';
+import { VoteFlowSheet } from './components/VoteFlowSheet';
+import { CANDIDATES, type CandidateId, type Language } from './config/candidates';
+import { TRANSLATIONS } from './config/i18n';
+import { usePWAInstall } from './hooks/usePWAInstall';
+import { fetchPollSnapshot } from './lib/janmatFirestore';
 import {
-  DEFAULT_POLL_ID,
-  type PollResponse,
-  type RankedCandidate,
-} from './shared/pollLogic';
+  calculateCandidateStandings,
+  type CandidateStanding,
+  type DistrictStatRecord,
+} from './shared/pollMath';
+
+const POLL_REFRESH_MS = 60_000;
+const LANG_STORAGE_KEY = 'janmat-lang';
+
+function getInitialLanguage(): Language {
+  if (typeof window === 'undefined') return 'en';
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'hi' || saved === 'en') return saved;
+  } catch {
+    // Ignore storage access failures
+  }
+  return 'en';
+}
 
 export default function App() {
-  const [route, setRoute] = useState<string>(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/',
-  );
-  const [poll, setPoll] = useState<PollResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [retryCounter, setRetryCounter] = useState(0);
+  const [lang, setLang] = useState<Language>(getInitialLanguage);
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>('none');
 
-  const [selectedCandidateSlug, setSelectedCandidateSlug] = useState<string | null>(
-    () => {
-      if (typeof window === 'undefined') return null;
-      const m = /^\/candidate\/([^/]+)$/.exec(window.location.pathname);
-      return m ? decodeURIComponent(m[1]) : null;
-    },
+  const initialStandings = calculateCandidateStandings(CANDIDATES, {});
+  const [standings, setStandings] = useState<CandidateStanding[]>(
+    initialStandings.standings,
   );
-  const [voteCandidate, setVoteCandidate] = useState<RankedCandidate | null>(null);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [shareFocusedCandidate, setShareFocusedCandidate] =
-    useState<RankedCandidate | null>(null);
+  const [districtStatsBySlug, setDistrictStatsBySlug] = useState<
+    Record<string, DistrictStatRecord>
+  >({});
+  const [lastUpdated, setLastUpdated] = useState<number | null>(() => Date.now());
+  const [isOfflineOrError, setIsOfflineOrError] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false,
+  );
 
-  const navigate = useCallback((nextPath: AppRoute | string) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== nextPath) {
-      window.history.pushState({}, '', nextPath);
+  const [googleClientId, setGoogleClientId] = useState<string>(
+    () =>
+      import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+      firebaseConfig.oAuthClientId ||
+      '',
+  );
+
+  const [profileCandidate, setProfileCandidate] =
+    useState<CandidateStanding | null>(null);
+  const [voteCandidate, setVoteCandidate] = useState<CandidateStanding | null>(
+    null,
+  );
+  const [sessionVotedCandidateId, setSessionVotedCandidateId] =
+    useState<CandidateId | null>(null);
+
+  const {
+    canInstallPrompt,
+    showIosInstructions,
+    promptInstall,
+  } = usePWAInstall();
+
+  const t = TRANSLATIONS[lang];
+
+  const handleChangeLang = useCallback((nextLang: Language) => {
+    setLang(nextLang);
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, nextLang);
+    } catch {
+      // Ignore storage access failures
     }
-    setRoute(nextPath);
-    const m = /^\/candidate\/([^/]+)$/.exec(nextPath);
-    setSelectedCandidateSlug(m ? decodeURIComponent(m[1]) : null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = nextLang;
+    }
   }, []);
 
   useEffect(() => {
-    const onPopState = () => {
-      const path = window.location.pathname;
-      setRoute(path);
-      const m = /^\/candidate\/([^/]+)$/.exec(path);
-      setSelectedCandidateSlug(m ? decodeURIComponent(m[1]) : null);
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { googleClientId?: string } | null) => {
+        if (active && data?.googleClientId) {
+          setGoogleClientId(data.googleClientId);
+        }
+      })
+      .catch(() => {
+        // Keep Vite env / firebase-applet-config.json fallback
+      });
+    return () => {
+      active = false;
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const refreshPoll = useCallback(async () => {
+    try {
+      const snapshot = await fetchPollSnapshot();
+      setStandings(snapshot.standings);
+      setDistrictStatsBySlug(snapshot.districtStatsBySlug);
+      setLastUpdated(snapshot.lastUpdated);
+      setIsOfflineOrError(false);
+    } catch {
+      setIsOfflineOrError(true);
+    }
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    const unsub = subscribePublicPoll(
-      DEFAULT_POLL_ID,
-      false,
-      (snapshot) => {
-        setPoll(snapshot);
-        setLoading(false);
-        setError(null);
-      },
-      (errMessage) => {
-        setError(
-          errMessage ||
-            'Unable to load Uttar Pradesh 2027 poll standings. Please retry.',
-        );
-        setLoading(false);
-      },
-    );
+    void refreshPoll();
+    const intervalId = window.setInterval(() => {
+      void refreshPoll();
+    }, POLL_REFRESH_MS);
 
-    return unsub;
-  }, [retryCounter]);
+    const onOnline = () => {
+      setIsOfflineOrError(false);
+      void refreshPoll();
+    };
+    const onOffline = () => {
+      setIsOfflineOrError(true);
+    };
 
-  const activeProfileCandidate = useMemo(() => {
-    if (!poll || !selectedCandidateSlug) return null;
-    return (
-      poll.candidates.find((c) => c.slug === selectedCandidateSlug) ?? null
-    );
-  }, [poll, selectedCandidateSlug]);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
 
-  const displayedTopThree = poll?.topThree ?? [];
-  const displayedRemaining = poll?.remaining ?? [];
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [refreshPoll]);
 
-  const handleOpenCandidate = (candidate: RankedCandidate) => {
-    navigate(`/candidate/${candidate.slug}`);
-  };
-
-  const handleCloseCandidate = () => {
-    navigate('/');
-  };
-
-  const renderHomePage = () => {
-    if (loading) {
-      return (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-10">
-          <div className="text-center space-y-3">
-            <div className="h-9 w-72 sm:w-96 mx-auto bg-[#C7C7C7]/15 rounded animate-pulse" />
-            <div className="h-5 w-56 mx-auto bg-[#C7C7C7]/15 rounded animate-pulse" />
-          </div>
-          <div className="grid grid-cols-3 gap-6 items-end pt-6">
-            <div className="w-36 h-36 mx-auto rounded-full bg-[#C7C7C7]/15 animate-pulse" />
-            <div className="w-48 h-48 mx-auto rounded-full bg-[#C7C7C7]/20 animate-pulse" />
-            <div className="w-36 h-36 mx-auto rounded-full bg-[#C7C7C7]/15 animate-pulse" />
-          </div>
-        </div>
-      );
+  const handleScrollToLeaderboard = useCallback(() => {
+    const el = document.getElementById('leaderboard');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }, []);
 
-    if (error || !poll) {
-      return (
-        <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-          <h1 className="font-display text-2xl font-semibold text-[#C7C7C7]">
-            Unable to Load Public Poll
-          </h1>
-          <p className="text-sm text-[#C7C7C7]/85">{error}</p>
-          <button
-            type="button"
-            onClick={() => setRetryCounter((n) => n + 1)}
-            className="min-h-[44px] px-6 py-2.5 rounded-md bg-[#C7C7C7] text-[#252525] text-sm font-semibold cursor-pointer"
-          >
-            Retry
-          </button>
-        </div>
-      );
-    }
-
-    const formattedUpdated = new Date(poll.lastUpdated).toLocaleString(
-      'en-IN',
-      {
-        day: 'numeric',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      },
-    );
-
-    return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-10">
-        {/* Minimal Two-Line Hero Header */}
-        <section className="text-center max-w-3xl mx-auto">
-          <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-tight text-[#C7C7C7] text-balance">
-            {poll.settings.title}
-          </h1>
-          <p className="mt-1.5 text-sm sm:text-lg text-[#C7C7C7]/90 font-medium">
-            {poll.settings.subtitle}
-          </p>
-        </section>
-
-        {/* Top Horizontal Banner Advertisement Placement */}
-        <AdBannerSlot placement="top" />
-
-        {/* Empty State if zero candidates exist */}
-        {poll.candidates.length === 0 ? (
-          <div className="mt-8 py-12 text-center border-y border-[#C7C7C7]/25">
-            <h2 className="font-display text-xl text-[#C7C7C7]">
-              No Active CM Candidates Available
-            </h2>
-            <p className="mt-2 text-sm text-[#C7C7C7]/85">
-              Candidates for the Uttar Pradesh 2027 poll are currently being
-              updated.
-            </p>
-          </div>
-        ) : (
-          <>
-            <TopThreeLeaderboard
-              topThree={displayedTopThree}
-              pollOpen={poll.settings.isOpen}
-              onSelectCandidate={handleOpenCandidate}
-              onVoteCandidate={(c) => setVoteCandidate(c)}
-            />
-
-            <RemainingCandidatesList
-              candidates={displayedRemaining}
-              pollOpen={poll.settings.isOpen}
-              onSelectCandidate={handleOpenCandidate}
-              onVoteCandidate={(c) => setVoteCandidate(c)}
-            />
-          </>
-        )}
-
-        {/* Poll Info, Methodology & Transparency Disclosure (Below Candidates) */}
-        <section
-          aria-label="Poll Information, Methodology and Disclaimer"
-          className="mt-10 pt-6 border-t border-[#C7C7C7]/25 space-y-3 text-xs text-[#C7C7C7]/85 leading-relaxed"
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[#C7C7C7]/90 tabular-nums">
-            <span className="font-semibold text-[#C7C7C7]">
-              {poll.settings.isOpen ? 'Poll Open' : 'Poll Closed'}
-            </span>
-            <span aria-hidden="true" className="text-[#C7C7C7]/50">
-              ·
-            </span>
-            <span>
-              {poll.totalVotes.toLocaleString('en-IN')}{' '}
-              {poll.totalVotes === 1 ? 'Total Vote' : 'Total Votes'}
-            </span>
-            <span aria-hidden="true" className="text-[#C7C7C7]/50">
-              ·
-            </span>
-            <span className="whitespace-nowrap">Updated {formattedUpdated}</span>
-          </div>
-
-          {poll.totalSeededVotes > 0 && (
-            <p data-testid="seeded-votes-disclosure">
-              Includes {poll.totalSeededVotes.toLocaleString('en-IN')} initial
-              sample/seeded baseline votes (not verified public votes) alongside{' '}
-              {poll.totalVerifiedVotes.toLocaleString('en-IN')} verified public{' '}
-              {poll.totalVerifiedVotes === 1 ? 'vote' : 'votes'} from the
-              database.
-            </p>
-          )}
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="max-w-3xl text-[#C7C7C7]/85">
-              Unofficial Uttar Pradesh 2027 public opinion poll — not an
-              election prediction, official survey, or party nomination list.
-              Percentages are calculated dynamically from database totals
-              (Candidate Votes / Total Valid Votes × 100). One OTP-verified vote
-              per mobile number or email address per poll; public totals display
-              aggregated statistics only.
-            </p>
-            <a
-              href="/privacy"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/privacy');
-              }}
-              className="underline underline-offset-4 text-[#C7C7C7]/95 hover:text-[#C7C7C7] whitespace-nowrap shrink-0"
-            >
-              How contact details are protected
-            </a>
-          </div>
-        </section>
-
-        {/* Bottom Horizontal Banner Advertisement Placement */}
-        <AdBannerSlot placement="bottom" />
-      </div>
-    );
-  };
+  const handleSelectOverlay = useCallback((next: ActiveOverlay) => {
+    setActiveOverlay(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#252525] text-[#C7C7C7]">
-      <TopBar currentRoute={route} onNavigate={(r) => navigate(r)} />
+    <div className="min-h-screen flex flex-col bg-[#F7F7F7] text-[#0D0D0D]">
+      <JanmatHeader
+        t={t}
+        lang={lang}
+        onChangeLang={handleChangeLang}
+        activeOverlay={activeOverlay}
+        onSelectOverlay={handleSelectOverlay}
+        onScrollToLeaderboard={handleScrollToLeaderboard}
+        canInstallPrompt={canInstallPrompt}
+        showIosInstructions={showIosInstructions}
+        onPromptInstall={() => void promptInstall()}
+      />
 
       <main className="flex-1">
-        {route === '/about' ? (
-          <AboutPage candidates={poll?.candidates ?? []} />
-        ) : route === '/contact' ? (
-          <ContactPage />
-        ) : route === '/privacy' ? (
-          <PrivacyPolicyPage />
-        ) : route === '/terms' ? (
-          <TermsPage />
-        ) : route === '/admin' ? (
-          <AdminDashboard onPollChanged={(updated) => setPoll(updated)} />
+        {activeOverlay === 'districts' ? (
+          <DistrictResultsView
+            lang={lang}
+            t={t}
+            districtStatsBySlug={districtStatsBySlug}
+            onBack={() => handleSelectOverlay('none')}
+          />
+        ) : activeOverlay === 'about' ? (
+          <AboutView
+            lang={lang}
+            t={t}
+            onBack={() => handleSelectOverlay('none')}
+          />
+        ) : activeOverlay === 'contact' ? (
+          <ContactView
+            lang={lang}
+            t={t}
+            onBack={() => handleSelectOverlay('none')}
+          />
+        ) : activeOverlay === 'privacy' ? (
+          <PrivacyView
+            lang={lang}
+            t={t}
+            onBack={() => handleSelectOverlay('none')}
+          />
+        ) : activeOverlay === 'terms' ? (
+          <TermsView
+            lang={lang}
+            t={t}
+            onBack={() => handleSelectOverlay('none')}
+          />
         ) : (
-          renderHomePage()
+          <div className="max-w-[600px] mx-auto px-4 pt-4 sm:pt-6 pb-10 space-y-5 sm:space-y-6">
+            {/* Section 1: Hero & Live Status */}
+            <section aria-label={t.brandName} className="text-center space-y-3 pt-1">
+              <LiveStatusPill
+                t={t}
+                lang={lang}
+                isOfflineOrError={isOfflineOrError}
+                lastUpdated={lastUpdated}
+              />
+
+              <h1 className="text-[34px] sm:text-[48px] font-medium tracking-[-0.03em] leading-[1.08] text-[#0D0D0D] text-balance">
+                {t.heroTitlePrefix}
+                <span className="janmat-gradient-text">
+                  {t.heroTitleHighlight}
+                </span>
+                {t.heroTitleSuffix}
+              </h1>
+
+              <p className="text-sm sm:text-base text-[#6B6B6B] max-w-md mx-auto">
+                {t.heroSubtext}
+              </p>
+
+              <div className="pt-0.5">
+                <a
+                  href="#leaderboard"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleScrollToLeaderboard();
+                  }}
+                  className="min-h-[44px] px-3 inline-flex items-center justify-center text-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors"
+                >
+                  {t.heroCta}
+                </a>
+              </div>
+            </section>
+
+            {/* Section 2: Leaderboard */}
+            <LeaderboardSection
+              standings={standings}
+              lang={lang}
+              t={t}
+              sessionVotedCandidateId={sessionVotedCandidateId}
+              onOpenProfile={(c) => setProfileCandidate(c)}
+              onStartVote={(c) => setVoteCandidate(c)}
+            />
+
+            {/* Section 3: Minimal Footer */}
+            <footer className="pt-4 border-t border-[#E3E3E3] text-center space-y-3">
+              <p className="text-xs text-[#6B6B6B] leading-relaxed">
+                {t.footerDisclaimer}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#6B6B6B]">
+                <button
+                  type="button"
+                  onClick={() => handleSelectOverlay('districts')}
+                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
+                >
+                  {t.menuDistrictResults} (75)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectOverlay('about')}
+                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
+                >
+                  {t.menuAbout}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectOverlay('privacy')}
+                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
+                >
+                  {t.menuPrivacy}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectOverlay('terms')}
+                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
+                >
+                  {t.menuTerms}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectOverlay('contact')}
+                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
+                >
+                  {t.menuContact}
+                </button>
+              </div>
+            </footer>
+          </div>
         )}
       </main>
 
-      <footer className="border-t border-[#C7C7C7]/25 py-6 px-4 sm:px-6 text-xs text-[#C7C7C7]/80">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-center sm:text-left">
-            Who Should Lead Uttar Pradesh? · Unofficial Uttar Pradesh 2027 Public
-            Opinion Poll
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-5">
-            <a
-              href="/about"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/about');
-              }}
-              className="hover:text-[#C7C7C7]"
-            >
-              About Us
-            </a>
-            <a
-              href="/contact"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/contact');
-              }}
-              className="hover:text-[#C7C7C7]"
-            >
-              Contact Us
-            </a>
-            <a
-              href="/privacy"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/privacy');
-              }}
-              className="hover:text-[#C7C7C7]"
-            >
-              Privacy Policy
-            </a>
-            <a
-              href="/terms"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/terms');
-              }}
-              className="hover:text-[#C7C7C7]"
-            >
-              Terms &amp; Conditions
-            </a>
-            <a
-              href="/admin"
-              onClick={(e) => {
-                e.preventDefault();
-                navigate('/admin');
-              }}
-              className="hover:text-[#C7C7C7]"
-            >
-              Admin
-            </a>
-          </div>
-        </div>
-      </footer>
-
-      <CandidateProfileModal
-        candidate={activeProfileCandidate}
-        pollOpen={poll?.settings.isOpen ?? true}
-        onClose={handleCloseCandidate}
+      <CandidateProfileSheet
+        candidate={profileCandidate}
+        lang={lang}
+        t={t}
+        onClose={() => setProfileCandidate(null)}
         onVote={(c) => setVoteCandidate(c)}
-        onShareCandidate={(c) => {
-          setShareFocusedCandidate(c);
-          setShareOpen(true);
+      />
+
+      <VoteFlowSheet
+        candidate={voteCandidate}
+        lang={lang}
+        t={t}
+        googleClientId={googleClientId}
+        onClose={() => setVoteCandidate(null)}
+        onVoteSuccess={(votedId) => {
+          setSessionVotedCandidateId(votedId);
+          void refreshPoll();
         }}
       />
 
-      <VoteModal
-        candidate={voteCandidate}
-        pollId={poll?.settings.pollId ?? DEFAULT_POLL_ID}
-        onClose={() => setVoteCandidate(null)}
-      />
-
-      <ShareModal
-        open={shareOpen}
-        topThree={poll?.topThree ?? []}
-        totalVotes={poll?.totalVotes ?? 0}
-        focusedCandidate={shareFocusedCandidate}
-        onClose={() => setShareOpen(false)}
+      <IosInstallDialog
+        open={activeOverlay === 'ios-install'}
+        t={t}
+        onClose={() => setActiveOverlay('none')}
       />
     </div>
   );

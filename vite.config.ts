@@ -18,8 +18,8 @@ export default defineConfig(() => {
           short_name: 'Janmat',
           description:
             'Unofficial public opinion poll for Uttar Pradesh 2027 across all 75 districts.',
-          theme_color: '#F7F7F7',
-          background_color: '#FFFFFF',
+          theme_color: '#E9E4D9',
+          background_color: '#E9E4D9',
           display: 'standalone',
           start_url: '/',
           icons: [

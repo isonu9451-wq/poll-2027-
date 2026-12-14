@@ -98,7 +98,6 @@ export function VoteFlowSheet({
   const gsiContainerRef = useRef<HTMLDivElement>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
 
-  // Reset modal state whenever opened for a candidate
   useEffect(() => {
     if (!candidate) return;
     setStep(1);
@@ -115,7 +114,6 @@ export function VoteFlowSheet({
     setLinkCopied(false);
   }, [candidate]);
 
-  // ESC key handler
   useEffect(() => {
     if (!candidate) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -181,7 +179,6 @@ export function VoteFlowSheet({
     }
   }, []);
 
-  // Initialize and render official Google Identity Services button on Step 1
   useEffect(() => {
     if (!candidate || step !== 1 || !consentChecked || alreadyVoted || !googleClientId) {
       return;
@@ -236,7 +233,6 @@ export function VoteFlowSheet({
     };
   }, [candidate, step, consentChecked, alreadyVoted, googleClientId, lang, handleGoogleCredential]);
 
-  // Center the age snap wheel on current age when entering Step 2
   useEffect(() => {
     if (step === 2 && wheelRef.current) {
       const index = Math.max(0, age - 18);
@@ -388,7 +384,7 @@ export function VoteFlowSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#292B25]/55"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting && !verifyingGoogle) {
           onClose();
@@ -399,20 +395,20 @@ export function VoteFlowSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="vote-sheet-title"
-        className="w-full max-w-[600px] max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl border border-[#E3E3E3] flex flex-col overflow-hidden shadow-xl"
+        className="w-full max-w-[600px] max-h-[92dvh] bg-[#EFEBE2] rounded-t-xl sm:rounded-sm border border-[#B49A70]/60 flex flex-col overflow-hidden shadow-xl"
       >
         {/* Top Progress + Navigation Bar */}
-        <div className="px-5 pt-4 pb-3 border-b border-[#E3E3E3] shrink-0 space-y-3">
+        <div className="px-5 pt-4 pb-3 border-b border-[#CFC8BA] shrink-0 space-y-3">
           <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
             {[1, 2, 3, 4].map((idx) => (
               <div
                 key={idx}
-                className={`h-1.5 rounded-full transition-colors ${
+                className={`h-1 transition-colors duration-200 ${
                   step === 'success'
-                    ? 'bg-[#12b76a]'
+                    ? 'bg-[#596B50]'
                     : idx <= activeStepNumber
-                      ? 'bg-[#2563eb]'
-                      : 'bg-[#E3E3E3]'
+                      ? 'bg-[#B49A70]'
+                      : 'bg-[#D9D3C7]'
                 }`}
               />
             ))}
@@ -426,7 +422,7 @@ export function VoteFlowSheet({
                   aria-label={t.backBtn}
                   onClick={() => setStep((step - 1) as 1 | 2 | 3)}
                   disabled={submitting}
-                  className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F7F7F7] hover:bg-[#EDEDED] border border-[#E3E3E3] flex items-center justify-center text-[#0D0D0D] cursor-pointer shrink-0 transition-colors"
+                  className="min-w-[44px] min-h-[44px] rounded-sm bg-[#E9E4D9] hover:bg-[#D9D3C7] border border-[#C6BFAE] flex items-center justify-center text-[#292B25] cursor-pointer shrink-0 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
@@ -435,7 +431,6 @@ export function VoteFlowSheet({
               <CandidateAvatar
                 src={officialCandidate.photoUrl}
                 name={officialCandidate.name[lang]}
-                ringColor={officialCandidate.ringColor}
                 sizeClass="w-10 h-10"
                 priority
               />
@@ -443,11 +438,11 @@ export function VoteFlowSheet({
               <div className="min-w-0">
                 <p
                   id="vote-sheet-title"
-                  className="text-sm font-medium text-[#0D0D0D] truncate"
+                  className="font-editorial text-lg font-medium text-[#292B25] truncate"
                 >
                   {t.voteForPrefix} {officialCandidate.name[lang]}
                 </p>
-                <p className="text-xs text-[#6B6B6B] truncate">
+                <p className="text-[11px] uppercase tracking-[0.14em] text-[#596B50] truncate">
                   {step === 'success'
                     ? t.voteRecordedTitle
                     : `${t.stepOfPrefix} ${step} / 4`}
@@ -460,7 +455,7 @@ export function VoteFlowSheet({
               aria-label={t.closeBtn}
               onClick={onClose}
               disabled={submitting || verifyingGoogle}
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F7F7F7] hover:bg-[#EDEDED] border border-[#E3E3E3] flex items-center justify-center text-[#0D0D0D] cursor-pointer shrink-0 transition-colors"
+              className="min-w-[44px] min-h-[44px] rounded-sm bg-[#E9E4D9] hover:bg-[#D9D3C7] border border-[#C6BFAE] flex items-center justify-center text-[#292B25] cursor-pointer shrink-0 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -472,10 +467,10 @@ export function VoteFlowSheet({
           {step === 1 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-xl font-medium text-[#0D0D0D]">
+                <h2 className="font-editorial text-2xl font-medium text-[#292B25]">
                   {t.step1Title}
                 </h2>
-                <p className="mt-1.5 text-sm text-[#6B6B6B] leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#54564D] leading-relaxed">
                   {t.step1Subtitle}
                 </p>
               </div>
@@ -483,19 +478,19 @@ export function VoteFlowSheet({
               {alreadyVoted ? (
                 <div
                   role="alert"
-                  className="bg-[#FFFBEB] border border-[#FCD34D] rounded-2xl p-4 space-y-3"
+                  className="bg-[#E9E4D9] border border-[#B49A70] rounded-sm p-4 space-y-3"
                 >
                   <div className="flex items-start gap-2.5">
-                    <AlertCircle className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
+                    <AlertCircle className="w-5 h-5 text-[#7F663C] shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-semibold text-[#0D0D0D]">
+                      <p className="text-sm font-semibold text-[#292B25]">
                         {t.alreadyVotedTitle}
                       </p>
-                      <p className="mt-1 text-xs text-[#6B6B6B] leading-relaxed">
+                      <p className="mt-1 text-xs text-[#54564D] leading-relaxed">
                         {t.alreadyVotedHint}
                       </p>
                       {googleUser?.email && (
-                        <p className="mt-1.5 text-xs font-medium text-[#0D0D0D]">
+                        <p className="mt-1.5 text-xs font-medium text-[#292B25]">
                           {googleUser.email}
                         </p>
                       )}
@@ -504,7 +499,7 @@ export function VoteFlowSheet({
                   <button
                     type="button"
                     onClick={() => void handleUseDifferentGoogle()}
-                    className="min-h-[44px] w-full px-4 rounded-xl bg-white hover:bg-[#F7F7F7] border border-[#E3E3E3] text-[#0D0D0D] text-sm font-medium cursor-pointer transition-colors"
+                    className="min-h-[44px] w-full px-4 rounded-sm bg-[#EFEBE2] hover:bg-[#D9D3C7] border border-[#C6BFAE] text-[#292B25] text-xs font-medium uppercase tracking-[0.12em] cursor-pointer transition-colors"
                   >
                     {t.useDifferentGoogleBtn}
                   </button>
@@ -513,31 +508,31 @@ export function VoteFlowSheet({
                 <>
                   <label
                     htmlFor="dpdp-consent"
-                    className="min-h-[44px] flex items-start gap-3 p-3.5 rounded-2xl bg-[#F7F7F7] border border-[#E3E3E3] cursor-pointer"
+                    className="min-h-[44px] flex items-start gap-3 p-3.5 rounded-sm bg-[#E9E4D9] border border-[#CFC8BA] cursor-pointer"
                   >
                     <input
                       id="dpdp-consent"
                       type="checkbox"
                       checked={consentChecked}
                       onChange={(e) => setConsentChecked(e.target.checked)}
-                      className="mt-0.5 w-5 h-5 rounded border-[#E3E3E3] accent-[#2563eb] shrink-0 cursor-pointer"
+                      className="mt-0.5 w-5 h-5 rounded-sm border-[#C6BFAE] accent-[#596B50] shrink-0 cursor-pointer"
                     />
-                    <span className="text-xs text-[#0D0D0D] leading-relaxed">
+                    <span className="text-xs text-[#292B25] leading-relaxed">
                       {t.consentLabel}
                     </span>
                   </label>
 
                   {!googleClientId ? (
-                    <div className="p-4 rounded-2xl bg-[#F7F7F7] border border-[#E3E3E3] space-y-1.5">
-                      <p className="text-sm font-medium text-[#0D0D0D]">
+                    <div className="p-4 rounded-sm bg-[#E9E4D9] border border-[#CFC8BA] space-y-1.5">
+                      <p className="text-sm font-medium text-[#292B25]">
                         {t.googleUnconfiguredTitle}
                       </p>
-                      <p className="text-xs text-[#6B6B6B] leading-relaxed">
+                      <p className="text-xs text-[#54564D] leading-relaxed">
                         {t.googleUnconfiguredBody}
                       </p>
                     </div>
                   ) : verifyingGoogle ? (
-                    <div className="min-h-[52px] flex items-center justify-center rounded-2xl bg-[#eff4ff] text-[#2563eb] text-sm font-medium">
+                    <div className="min-h-[52px] flex items-center justify-center rounded-sm bg-[#E9E4D9] border border-[#596B50]/40 text-[#596B50] text-sm font-medium">
                       {t.verifyingGoogle}
                     </div>
                   ) : consentChecked ? (
@@ -547,13 +542,13 @@ export function VoteFlowSheet({
                         className="min-h-[48px] flex items-center justify-center"
                       />
                       {gisUnavailable && (
-                        <p className="text-xs text-center text-[#6B6B6B]">
+                        <p className="text-xs text-center text-[#54564D]">
                           Google Sign-In script is loading or blocked by network/browser settings.
                         </p>
                       )}
                     </div>
                   ) : (
-                    <p className="text-xs text-center text-[#6B6B6B] py-2">
+                    <p className="text-xs text-center text-[#54564D] py-2">
                       {lang === 'hi'
                         ? 'Google साइन-इन बटन देखने के लिए ऊपर सहमति बॉक्स पर टिक करें।'
                         : 'Check the consent box above to continue with Google Sign-In.'}
@@ -563,7 +558,7 @@ export function VoteFlowSheet({
                   {authError && (
                     <div
                       role="alert"
-                      className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]"
+                      className="p-3.5 rounded-sm bg-[#E9E4D9] border border-[#9A3412]/40 text-xs text-[#9A3412]"
                     >
                       {authError}
                     </div>
@@ -576,18 +571,18 @@ export function VoteFlowSheet({
           {step === 2 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-xl font-medium text-[#0D0D0D]">
+                <h2 className="font-editorial text-2xl font-medium text-[#292B25]">
                   {t.step2Title}
                 </h2>
-                <p className="mt-1.5 text-sm text-[#6B6B6B]">
+                <p className="mt-1.5 text-sm text-[#54564D]">
                   {t.step2Subtitle}
                 </p>
               </div>
 
-              <div className="relative bg-[#F7F7F7] border border-[#E3E3E3] rounded-2xl overflow-hidden">
+              <div className="relative bg-[#E9E4D9] border border-[#CFC8BA] rounded-sm overflow-hidden">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 h-[44px] rounded-xl bg-[#eff4ff] border border-[#2563eb]/35"
+                  className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 h-[44px] rounded-sm bg-[#D9D3C7]/75 border border-[#B49A70]"
                 />
                 <div
                   ref={wheelRef}
@@ -608,13 +603,13 @@ export function VoteFlowSheet({
                         onClick={() => selectAgeValue(val)}
                         className={`w-full h-[44px] snap-center flex items-center justify-center gap-1.5 tabular-nums cursor-pointer transition-colors ${
                           selected
-                            ? 'text-lg font-semibold text-[#2563eb]'
-                            : 'text-base text-[#6B6B6B]'
+                            ? 'text-lg font-semibold text-[#292B25]'
+                            : 'text-base text-[#54564D]'
                         }`}
                       >
                         <span>{val}</span>
                         {selected && (
-                          <span className="text-xs font-medium text-[#2563eb]">
+                          <span className="text-xs font-medium text-[#596B50]">
                             {t.ageUnit}
                           </span>
                         )}
@@ -628,7 +623,7 @@ export function VoteFlowSheet({
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="min-h-[48px] w-full px-5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium cursor-pointer transition-colors"
+                className="min-h-[48px] w-full px-5 rounded-sm bg-[#292B25] hover:bg-[#1B1D19] text-[#E9E4D9] border border-[#292B25] hover:border-[#B49A70] text-xs font-medium uppercase tracking-[0.16em] cursor-pointer transition-all"
               >
                 {t.nextBtn}
               </button>
@@ -638,27 +633,27 @@ export function VoteFlowSheet({
           {step === 3 && (
             <div className="space-y-4">
               <div>
-                <h2 className="text-xl font-medium text-[#0D0D0D]">
+                <h2 className="font-editorial text-2xl font-medium text-[#292B25]">
                   {t.step3Title}
                 </h2>
-                <p className="mt-1 text-sm text-[#6B6B6B]">{t.step3Subtitle}</p>
+                <p className="mt-1 text-sm text-[#54564D]">{t.step3Subtitle}</p>
               </div>
 
               <div className="relative">
-                <Search className="w-4 h-4 text-[#6B6B6B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#54564D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={districtSearch}
                   onChange={(e) => setDistrictSearch(e.target.value)}
                   placeholder={t.searchDistrictPlaceholder}
                   aria-label={t.searchDistrictPlaceholder}
-                  className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#F7F7F7] border border-[#E3E3E3] text-sm text-[#0D0D0D] placeholder:text-[#6B6B6B]"
+                  className="w-full min-h-[44px] pl-10 pr-4 rounded-sm bg-[#E9E4D9] border border-[#C6BFAE] text-sm text-[#292B25] placeholder:text-[#54564D]"
                 />
               </div>
 
-              <div className="max-h-[300px] overflow-y-auto divide-y divide-[#E3E3E3] border border-[#E3E3E3] rounded-2xl">
+              <div className="max-h-[300px] overflow-y-auto divide-y divide-[#D9D3C7] border border-[#CFC8BA] rounded-sm bg-[#E9E4D9]">
                 {filteredDistricts.length === 0 ? (
-                  <p className="p-4 text-sm text-center text-[#6B6B6B]">
+                  <p className="p-4 text-sm text-center text-[#54564D]">
                     {t.noDistrictsFound}
                   </p>
                 ) : (
@@ -674,16 +669,16 @@ export function VoteFlowSheet({
                         }}
                         className={`w-full min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#eff4ff] text-[#2563eb]'
-                            : 'bg-white hover:bg-[#F7F7F7] text-[#0D0D0D]'
+                            ? 'bg-[#D9D3C7] text-[#292B25]'
+                            : 'hover:bg-[#EFEBE2] text-[#292B25]'
                         }`}
                       >
                         <span className="text-sm font-medium">
                           {district.name[lang]}
                         </span>
-                        <span className="text-xs text-[#6B6B6B] flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs text-[#54564D] flex items-center gap-1.5 shrink-0">
                           <span>{REGION_LABELS[district.region][lang]}</span>
-                          {active && <Check className="w-4 h-4 text-[#2563eb]" />}
+                          {active && <Check className="w-4 h-4 text-[#596B50]" />}
                         </span>
                       </button>
                     );
@@ -696,37 +691,30 @@ export function VoteFlowSheet({
           {step === 4 && selectedDistrict && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-xl font-medium text-[#0D0D0D]">
+                <h2 className="font-editorial text-2xl font-medium text-[#292B25]">
                   {t.step4Title}
                 </h2>
-                <p className="mt-1 text-sm text-[#6B6B6B]">{t.step4Subtitle}</p>
+                <p className="mt-1 text-sm text-[#54564D]">{t.step4Subtitle}</p>
               </div>
 
-              <div className="bg-[#F7F7F7] border border-[#E3E3E3] rounded-2xl p-4 space-y-3.5 text-sm">
+              <div className="bg-[#E9E4D9] border border-[#CFC8BA] rounded-sm p-4 space-y-3.5 text-sm">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#6B6B6B]">{t.summaryCandidate}</span>
-                  <span className="font-medium text-[#0D0D0D] inline-flex items-center gap-2 text-right">
-                    <span
-                      aria-hidden="true"
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: officialCandidate.ringColor }}
-                    />
-                    <span>
-                      {officialCandidate.name[lang]} · {officialCandidate.party}
-                    </span>
+                  <span className="text-[#54564D]">{t.summaryCandidate}</span>
+                  <span className="font-medium text-[#292B25] text-right">
+                    {officialCandidate.name[lang]} · {officialCandidate.partyShort}
                   </span>
                 </div>
 
-                <div className="border-t border-[#E3E3E3] pt-3 flex items-center justify-between gap-3">
-                  <span className="text-[#6B6B6B]">{t.summaryAge}</span>
-                  <span className="font-medium text-[#0D0D0D] tabular-nums">
+                <div className="border-t border-[#D9D3C7] pt-3 flex items-center justify-between gap-3">
+                  <span className="text-[#54564D]">{t.summaryAge}</span>
+                  <span className="font-medium text-[#292B25] tabular-nums">
                     {age} {t.ageUnit}
                   </span>
                 </div>
 
-                <div className="border-t border-[#E3E3E3] pt-3 flex items-center justify-between gap-3">
-                  <span className="text-[#6B6B6B]">{t.summaryDistrict}</span>
-                  <span className="font-medium text-[#0D0D0D] text-right">
+                <div className="border-t border-[#D9D3C7] pt-3 flex items-center justify-between gap-3">
+                  <span className="text-[#54564D]">{t.summaryDistrict}</span>
+                  <span className="font-medium text-[#292B25] text-right">
                     {selectedDistrict.name[lang]} ·{' '}
                     {REGION_LABELS[selectedDistrict.region][lang]}
                   </span>
@@ -736,7 +724,7 @@ export function VoteFlowSheet({
               {submitError && (
                 <div
                   role="alert"
-                  className="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]"
+                  className="p-3.5 rounded-sm bg-[#E9E4D9] border border-[#9A3412]/40 text-xs text-[#9A3412]"
                 >
                   {submitError}
                 </div>
@@ -746,7 +734,7 @@ export function VoteFlowSheet({
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleCastVote()}
-                className="min-h-[48px] w-full px-5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] disabled:opacity-60 text-white text-sm font-medium cursor-pointer transition-colors"
+                className="min-h-[48px] w-full px-5 rounded-sm bg-[#292B25] hover:bg-[#1B1D19] disabled:opacity-60 text-[#E9E4D9] border border-[#292B25] hover:border-[#B49A70] text-xs font-medium uppercase tracking-[0.16em] cursor-pointer transition-all"
               >
                 {submitting ? t.submittingVoteBtn : t.castVoteBtn}
               </button>
@@ -755,15 +743,15 @@ export function VoteFlowSheet({
 
           {step === 'success' && (
             <div className="py-4 text-center space-y-4">
-              <div className="w-14 h-14 mx-auto rounded-full bg-[#ECFDF3] text-[#12b76a] flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8" />
+              <div className="w-14 h-14 mx-auto rounded-full bg-[#E9E4D9] border border-[#596B50] text-[#596B50] flex items-center justify-center">
+                <CheckCircle2 className="w-7 h-7" />
               </div>
 
               <div>
-                <h2 className="text-2xl font-medium text-[#0D0D0D]">
+                <h2 className="font-editorial text-2xl font-medium text-[#292B25]">
                   {t.voteRecordedTitle}
                 </h2>
-                <p className="mt-2 text-sm text-[#6B6B6B] max-w-sm mx-auto leading-relaxed">
+                <p className="mt-2 text-sm text-[#54564D] max-w-sm mx-auto leading-relaxed">
                   {t.voteRecordedBody}
                 </p>
               </div>
@@ -771,7 +759,7 @@ export function VoteFlowSheet({
               {linkCopied && (
                 <div
                   role="status"
-                  className="inline-block px-3.5 py-1.5 rounded-full bg-[#0D0D0D] text-white text-xs font-medium"
+                  className="inline-block px-3.5 py-1.5 rounded-sm bg-[#292B25] text-[#E9E4D9] text-xs font-medium"
                 >
                   {t.linkCopiedToast}
                 </div>
@@ -781,7 +769,7 @@ export function VoteFlowSheet({
                 <button
                   type="button"
                   onClick={() => void handleSharePoll()}
-                  className="min-h-[48px] px-4 rounded-xl bg-[#F7F7F7] hover:bg-[#EDEDED] border border-[#E3E3E3] text-[#0D0D0D] text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[48px] px-4 rounded-sm bg-[#E9E4D9] hover:bg-[#D9D3C7] border border-[#C6BFAE] text-[#292B25] text-xs font-medium uppercase tracking-[0.12em] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
                 >
                   <Share2 className="w-4 h-4" />
                   <span>{t.sharePollBtn}</span>
@@ -789,7 +777,7 @@ export function VoteFlowSheet({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="min-h-[48px] px-4 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-sm font-medium cursor-pointer transition-colors"
+                  className="min-h-[48px] px-4 rounded-sm bg-[#292B25] hover:bg-[#1B1D19] text-[#E9E4D9] border border-[#292B25] text-xs font-medium uppercase tracking-[0.14em] cursor-pointer transition-colors"
                 >
                   {t.doneBtn}
                 </button>

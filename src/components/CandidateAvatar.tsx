@@ -3,9 +3,10 @@ import { useState } from 'react';
 interface CandidateAvatarProps {
   src: string;
   name: string;
-  ringColor: string;
+  ringColor?: string;
   sizeClass: string;
   priority?: boolean;
+  featured?: boolean;
 }
 
 function getInitials(name: string): string {
@@ -17,19 +18,22 @@ function getInitials(name: string): string {
 export function CandidateAvatar({
   src,
   name,
-  ringColor,
   sizeClass,
   priority = false,
+  featured = false,
 }: CandidateAvatarProps) {
   const [failed, setFailed] = useState(false);
 
   return (
     <div
-      className={`${sizeClass} relative rounded-full p-[3px] shrink-0 bg-white overflow-hidden`}
-      style={{ border: `2.5px solid ${ringColor}` }}
+      className={`${sizeClass} relative rounded-full shrink-0 overflow-hidden bg-[#E9E4D9] transition-all duration-300 ${
+        featured
+          ? 'p-[4px] border-[1.5px] border-[#B49A70] ring-1 ring-[#B49A70]/45 ring-offset-4 ring-offset-[#E9E4D9]'
+          : 'p-[3px] border border-[#596B50]/55'
+      }`}
     >
       {failed ? (
-        <div className="w-full h-full rounded-full bg-[#F7F7F7] flex items-center justify-center text-sm font-semibold text-[#0D0D0D]">
+        <div className="w-full h-full rounded-full bg-[#D9D3C7] flex items-center justify-center text-sm font-medium text-[#292B25]">
           {getInitials(name)}
         </div>
       ) : (
@@ -39,7 +43,7 @@ export function CandidateAvatar({
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           onError={() => setFailed(true)}
-          className="w-full h-full rounded-full object-cover object-top block bg-[#F7F7F7]"
+          className="w-full h-full rounded-full object-cover object-top block bg-[#D9D3C7]"
         />
       )}
     </div>

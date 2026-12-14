@@ -5,13 +5,13 @@ import { DistrictResultsView } from './components/DistrictResultsView';
 import {
   AboutView,
   ContactView,
+  HowItWorksView,
   IosInstallDialog,
   PrivacyView,
   TermsView,
 } from './components/InfoViews';
 import { JanmatHeader, type ActiveOverlay } from './components/JanmatHeader';
 import { LeaderboardSection } from './components/LeaderboardSection';
-import { LiveStatusPill } from './components/LiveStatusPill';
 import { VoteFlowSheet } from './components/VoteFlowSheet';
 import { CANDIDATES, type CandidateId, type Language } from './config/candidates';
 import { TRANSLATIONS } from './config/i18n';
@@ -40,6 +40,9 @@ function getInitialLanguage(): Language {
 export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>('none');
+  const [initialDistrictSlug, setInitialDistrictSlug] = useState<string | null>(
+    null,
+  );
 
   const initialStandings = calculateCandidateStandings(CANDIDATES, {});
   const [standings, setStandings] = useState<CandidateStanding[]>(
@@ -48,10 +51,6 @@ export default function App() {
   const [districtStatsBySlug, setDistrictStatsBySlug] = useState<
     Record<string, DistrictStatRecord>
   >({});
-  const [lastUpdated, setLastUpdated] = useState<number | null>(() => Date.now());
-  const [isOfflineOrError, setIsOfflineOrError] = useState<boolean>(
-    typeof navigator !== 'undefined' ? navigator.onLine === false : false,
-  );
 
   const [googleClientId, setGoogleClientId] = useState<string>(
     () =>
@@ -114,10 +113,8 @@ export default function App() {
       const snapshot = await fetchPollSnapshot();
       setStandings(snapshot.standings);
       setDistrictStatsBySlug(snapshot.districtStatsBySlug);
-      setLastUpdated(snapshot.lastUpdated);
-      setIsOfflineOrError(false);
     } catch {
-      setIsOfflineOrError(true);
+      // Preserve last known poll snapshot silently
     }
   }, []);
 
@@ -128,20 +125,14 @@ export default function App() {
     }, POLL_REFRESH_MS);
 
     const onOnline = () => {
-      setIsOfflineOrError(false);
       void refreshPoll();
-    };
-    const onOffline = () => {
-      setIsOfflineOrError(true);
     };
 
     window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
 
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
     };
   }, [refreshPoll]);
 
@@ -155,12 +146,15 @@ export default function App() {
   }, []);
 
   const handleSelectOverlay = useCallback((next: ActiveOverlay) => {
+    if (next !== 'districts') {
+      setInitialDistrictSlug(null);
+    }
     setActiveOverlay(next);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F7F7] text-[#0D0D0D]">
+    <div className="min-h-screen flex flex-col bg-[#E9E4D9] text-[#292B25]">
       <JanmatHeader
         t={t}
         lang={lang}
@@ -179,6 +173,13 @@ export default function App() {
             lang={lang}
             t={t}
             districtStatsBySlug={districtStatsBySlug}
+            initialDistrictSlug={initialDistrictSlug}
+            onBack={() => handleSelectOverlay('none')}
+          />
+        ) : activeOverlay === 'how-it-works' ? (
+          <HowItWorksView
+            lang={lang}
+            t={t}
             onBack={() => handleSelectOverlay('none')}
           />
         ) : activeOverlay === 'about' ? (
@@ -206,43 +207,24 @@ export default function App() {
             onBack={() => handleSelectOverlay('none')}
           />
         ) : (
-          <div className="max-w-[600px] mx-auto px-4 pt-4 sm:pt-6 pb-10 space-y-5 sm:space-y-6">
-            {/* Section 1: Hero & Live Status */}
-            <section aria-label={t.brandName} className="text-center space-y-3 pt-1">
-              <LiveStatusPill
-                t={t}
-                lang={lang}
-                isOfflineOrError={isOfflineOrError}
-                lastUpdated={lastUpdated}
-              />
-
-              <h1 className="text-[34px] sm:text-[48px] font-medium tracking-[-0.03em] leading-[1.08] text-[#0D0D0D] text-balance">
-                {t.heroTitlePrefix}
-                <span className="janmat-gradient-text">
-                  {t.heroTitleHighlight}
-                </span>
-                {t.heroTitleSuffix}
-              </h1>
-
-              <p className="text-sm sm:text-base text-[#6B6B6B] max-w-md mx-auto">
-                {t.heroSubtext}
+          <div className="max-w-[920px] mx-auto px-4 sm:px-8 pt-10 sm:pt-16 pb-12 space-y-12 sm:space-y-16">
+            {/* Minimal Editorial Hero Section */}
+            <section
+              aria-label={t.brandName}
+              className="text-center space-y-3 pb-8 sm:pb-10 border-b border-[#CFC8BA]"
+            >
+              <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.22em] text-[#596B50]">
+                {lang === 'hi' ? 'उत्तर प्रदेश' : 'Uttar Pradesh'} · 75 {t.districtsLedUnit}
               </p>
 
-              <div className="pt-0.5">
-                <a
-                  href="#leaderboard"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleScrollToLeaderboard();
-                  }}
-                  className="min-h-[44px] px-3 inline-flex items-center justify-center text-sm font-medium text-[#2563eb] hover:text-[#1d4ed8] transition-colors"
-                >
-                  {t.heroCta}
-                </a>
-              </div>
+              <h1 className="font-editorial text-[38px] sm:text-[54px] lg:text-[60px] font-medium tracking-[-0.02em] leading-[1.03] text-[#292B25] text-balance max-w-2xl mx-auto">
+                {t.heroTitlePrefix}
+                {t.heroTitleHighlight}
+                {t.heroTitleSuffix}
+              </h1>
             </section>
 
-            {/* Section 2: Leaderboard */}
+            {/* Featured #1, Runners-Up #2–#3, Single Ad Banner & #4+ Rows */}
             <LeaderboardSection
               standings={standings}
               lang={lang}
@@ -252,49 +234,50 @@ export default function App() {
               onStartVote={(c) => setVoteCandidate(c)}
             />
 
-            {/* Section 3: Minimal Footer */}
-            <footer className="pt-4 border-t border-[#E3E3E3] text-center space-y-3">
-              <p className="text-xs text-[#6B6B6B] leading-relaxed">
+            {/* Refined Minimal Luxury Footer */}
+            <footer className="pt-8 border-t border-[#CFC8BA] space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="font-editorial text-lg font-semibold tracking-[0.06em] uppercase text-[#292B25]">
+                    {t.brandName}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-1 sm:gap-x-2 gap-y-1 text-xs text-[#54564D]">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOverlay('about')}
+                    className="min-w-[44px] min-h-[44px] px-2 hover:text-[#292B25] cursor-pointer transition-colors"
+                  >
+                    {t.menuAbout}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOverlay('privacy')}
+                    className="min-w-[44px] min-h-[44px] px-2 hover:text-[#292B25] cursor-pointer transition-colors"
+                  >
+                    {t.menuPrivacy}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOverlay('terms')}
+                    className="min-w-[44px] min-h-[44px] px-2 hover:text-[#292B25] cursor-pointer transition-colors"
+                  >
+                    {t.menuTerms}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectOverlay('contact')}
+                    className="min-w-[44px] min-h-[44px] px-2 hover:text-[#292B25] cursor-pointer transition-colors"
+                  >
+                    {t.menuContact}
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-xs text-[#54564D] leading-relaxed border-t border-[#D9D3C7] pt-4">
                 {t.footerDisclaimer}
               </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-[#6B6B6B]">
-                <button
-                  type="button"
-                  onClick={() => handleSelectOverlay('districts')}
-                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
-                >
-                  {t.menuDistrictResults} (75)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectOverlay('about')}
-                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
-                >
-                  {t.menuAbout}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectOverlay('privacy')}
-                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
-                >
-                  {t.menuPrivacy}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectOverlay('terms')}
-                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
-                >
-                  {t.menuTerms}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectOverlay('contact')}
-                  className="min-w-[44px] min-h-[44px] px-2 hover:text-[#0D0D0D] cursor-pointer transition-colors"
-                >
-                  {t.menuContact}
-                </button>
-              </div>
             </footer>
           </div>
         )}

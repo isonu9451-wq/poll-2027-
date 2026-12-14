@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import { CANDIDATES } from '../config/candidates';
 import { DISTRICT_BY_SLUG, UP_DISTRICTS, UP_REGIONS } from '../config/districts';
 import {
+  allocateIntegerTotal,
   allocatePercentagesTo100,
+  buildDistrictDisplayStats,
+  buildSimulatedDistrictBaseline,
   calculateCandidateStandings,
   computePartyDistrictLeads,
   createEmptyCandidateVotesMap,
   DISTRICT_LEAD_MIN_VOTES,
   getDistrictLeader,
+  SIMULATED_DISTRICT_BASELINE,
   validateVoteSubmissionInput,
 } from './pollMath';
 
@@ -28,6 +32,86 @@ test('config has 6 candidates and all 75 unique UP districts across 6 regions', 
     assert.ok(c.party.length > 0);
     assert.ok(c.photoUrl.startsWith('/images/'));
   }
+});
+
+test('allocateIntegerTotal distributes exact integer sums across weighted buckets', () => {
+  const allocated = allocateIntegerTotal(100000, [1.5, 2.3, 0.8, 1.0, 3.1]);
+  assert.equal(
+    allocated.reduce((s, n) => s + n, 0),
+    100000,
+  );
+  for (const n of allocated) {
+    assert.equal(Number.isInteger(n), true);
+    assert.ok(n > 0);
+  }
+});
+
+test('simulated district baseline sums strictly to 1,00,000 and preserves each candidate baselineVotes', () => {
+  const baseline = buildSimulatedDistrictBaseline(CANDIDATES, UP_DISTRICTS);
+  assert.equal(Object.keys(baseline).length, 75);
+
+  let grandTotal = 0;
+  const candidateSums = createEmptyCandidateVotesMap();
+
+  for (const district of UP_DISTRICTS) {
+    const entry = baseline[district.slug];
+    assert.ok(entry);
+    assert.ok(entry.totalSimulatedVotes >= 50);
+
+    let districtSum = 0;
+    for (const c of CANDIDATES) {
+      const val = entry.candidateVotes[c.id];
+      assert.equal(Number.isInteger(val), true);
+      assert.ok(val >= 0);
+      districtSum += val;
+      candidateSums[c.id] += val;
+    }
+    assert.equal(districtSum, entry.totalSimulatedVotes);
+    grandTotal += entry.totalSimulatedVotes;
+  }
+
+  assert.equal(grandTotal, 100000);
+  for (const c of CANDIDATES) {
+    assert.equal(candidateSums[c.id], c.baselineVotes);
+  }
+});
+
+test('buildDistrictDisplayStats separates simulated baseline from actual verified votes cleanly', () => {
+  const verifiedMap = createEmptyCandidateVotesMap();
+  verifiedMap.akhilesh = 2;
+
+  const merged = buildDistrictDisplayStats(
+    UP_DISTRICTS,
+    {
+      lucknow: {
+        districtSlug: 'lucknow',
+        region: 'Awadh',
+        totalVerifiedVotes: 2,
+        candidateVotes: verifiedMap,
+      },
+    },
+    SIMULATED_DISTRICT_BASELINE,
+  );
+
+  const lucknow = merged['lucknow'];
+  const simLucknow = SIMULATED_DISTRICT_BASELINE['lucknow'];
+  assert.equal(lucknow.simulatedVotes, simLucknow.totalSimulatedVotes);
+  assert.equal(lucknow.verifiedVotes, 2);
+  assert.equal(lucknow.totalVotes, simLucknow.totalSimulatedVotes + 2);
+  assert.equal(lucknow.verifiedCandidateVotes.akhilesh, 2);
+  assert.equal(
+    lucknow.candidateVotes.akhilesh,
+    simLucknow.candidateVotes.akhilesh + 2,
+  );
+
+  let totalSimulatedAll = 0;
+  let totalVerifiedAll = 0;
+  for (const d of UP_DISTRICTS) {
+    totalSimulatedAll += merged[d.slug].simulatedVotes;
+    totalVerifiedAll += merged[d.slug].verifiedVotes;
+  }
+  assert.equal(totalSimulatedAll, 100000);
+  assert.equal(totalVerifiedAll, 2);
 });
 
 test('allocatePercentagesTo100 sums strictly to 100.0 for arbitrary counts', () => {
@@ -101,7 +185,7 @@ test('validateVoteSubmissionInput enforces candidate allowlist, age 18-99, and 7
   );
 });
 
-test('district leader threshold requires 50+ verified votes and suppresses ties', () => {
+test('district leader threshold requires 50+ votes and suppresses ties', () => {
   const underMap = createEmptyCandidateVotesMap();
   underMap.akhilesh = DISTRICT_LEAD_MIN_VOTES - 1;
   const under = getDistrictLeader({

@@ -1,77 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #F7F7F7;
-  --surface: #FFFFFF;
-  --text: #0D0D0D;
-  --muted: #6B6B6B;
-  --line: #E3E3E3;
-  --font: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+  --bg: #E9E4D9;
+  --surface: #EFEBE2;
+  --stone: #D9D3C7;
+  --ink: #292B25;
+  --muted: #54564D;
+  --olive: #596B50;
+  --gold: #B49A70;
+  --line: #CFC8BA;
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 
 @layer base {
   html {
     background-color: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
+    color: var(--ink);
+    font-family: var(--font-sans);
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     background-color: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
+    color: var(--ink);
+    font-family: var(--font-sans);
     font-weight: 400;
-    line-height: 1.5;
+    line-height: 1.55;
     overflow-x: hidden;
   }
 
-  h1,
-  h2 {
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1.08;
-  }
-
   :focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid #596B50;
     outline-offset: 2px;
   }
 }
 
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
-}
-
-.janmat-gradient {
-  background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
-}
-
-.janmat-gradient-text {
-  background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-@keyframes livePulseRing {
-  0% {
-    transform: scale(1);
-    opacity: 0.75;
-  }
-  70% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-.live-dot-pulse {
-  animation: livePulseRing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 .age-wheel-scroll {

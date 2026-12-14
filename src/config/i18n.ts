@@ -70,6 +70,7 @@ export interface Translations {
   doneBtn: string;
   districtResultsTitle: string;
   districtSummaryTitle: string;
+  districtSummaryNote: string;
   districtSummaryEmpty: string;
   districtsLedUnit: string;
   sortAZ: string;
@@ -77,8 +78,18 @@ export interface Translations {
   regionAll: string;
   notEnoughVotesYet: string;
   verifiedVotesLabel: string;
+  simulatedVotesLabel: string;
+  simulatedShort: string;
+  verifiedShort: string;
   districtDetailDisclaimer: string;
   districtCandidateBreakdown: string;
+  howItWorksTitle: string;
+  howItWorksStep1Title: string;
+  howItWorksStep1Body: string;
+  howItWorksStep2Title: string;
+  howItWorksStep2Body: string;
+  howItWorksStep3Title: string;
+  howItWorksStep3Body: string;
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
@@ -158,18 +169,33 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     linkCopiedToast: 'Link copied',
     doneBtn: 'Done',
     districtResultsTitle: 'District Results',
-    districtSummaryTitle: 'Districts Led by Party (50+ verified votes)',
+    districtSummaryTitle: 'Districts Led by Party (Demo + Verified)',
+    districtSummaryNote:
+      'Simulated distribution of the 1,00,000 baseline votes across all 75 districts (demo statistics), shown alongside actual verified votes.',
     districtSummaryEmpty:
-      'District party lead totals appear once at least one district reaches 50 verified votes.',
+      'District party lead totals appear once at least one district reaches 50 votes.',
     districtsLedUnit: 'districts',
     sortAZ: 'A–Z',
     sortMostVotes: 'Most votes',
     regionAll: 'All',
     notEnoughVotesYet: 'Not enough votes yet',
-    verifiedVotesLabel: 'verified votes',
+    verifiedVotesLabel: 'verified',
+    simulatedVotesLabel: 'simulated baseline',
+    simulatedShort: 'Sim',
+    verifiedShort: 'Verified',
     districtDetailDisclaimer:
-      'Based on verified votes from this district. Not an official result.',
+      'Includes simulated/demo district allocations derived from the 1,00,000 baseline votes alongside actual verified voter submissions. Not an official result.',
     districtCandidateBreakdown: 'Candidate Breakdown',
+    howItWorksTitle: 'How It Works',
+    howItWorksStep1Title: 'Choose a Leader',
+    howItWorksStep1Body:
+      'Review neutral profiles and select your preferred Chief Ministerial choice.',
+    howItWorksStep2Title: 'Google Verification',
+    howItWorksStep2Body:
+      'One Google-verified public vote per account is enforced across all 75 districts.',
+    howItWorksStep3Title: 'District & Live Tally',
+    howItWorksStep3Body:
+      'Select your age and Uttar Pradesh district to update the live standings.',
   },
   hi: {
     monogram: 'ज',
@@ -247,17 +273,32 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     linkCopiedToast: 'लिंक कॉपी हो गया',
     doneBtn: 'पूर्ण',
     districtResultsTitle: 'ज़िलावार परिणाम',
-    districtSummaryTitle: 'पार्टी के अनुसार अग्रणी ज़िले (50+ सत्यापित मत)',
+    districtSummaryTitle: 'पार्टी के अनुसार अग्रणी ज़िले (डेमो + सत्यापित)',
+    districtSummaryNote:
+      'सभी 75 ज़िलों में 1,00,000 आधारभूत मतों का सिमुलेटेड/डेमो वितरण, वास्तविक सत्यापित मतों के साथ अलग से दर्शाया गया है।',
     districtSummaryEmpty:
-      'कम से कम एक ज़िले में 50 सत्यापित मत पूरे होने पर पार्टीवार बढ़त यहाँ दिखेगी।',
+      'कम से कम एक ज़िले में 50 मत पूरे होने पर पार्टीवार बढ़त यहाँ दिखेगी।',
     districtsLedUnit: 'ज़िले',
     sortAZ: 'क–ज्ञ / A–Z',
     sortMostVotes: 'सर्वाधिक मत',
     regionAll: 'सभी',
     notEnoughVotesYet: 'अभी पर्याप्त मत नहीं',
-    verifiedVotesLabel: 'सत्यापित मत',
+    verifiedVotesLabel: 'सत्यापित',
+    simulatedVotesLabel: 'सिमुलेटेड आधारभूत',
+    simulatedShort: 'डेमो',
+    verifiedShort: 'सत्यापित',
     districtDetailDisclaimer:
-      'यह विवरण इस ज़िले से प्राप्त सत्यापित मतों पर आधारित है। यह आधिकारिक चुनाव परिणाम नहीं है।',
+      'इन आँकड़ों में 1,00,000 आधारभूत मतों का सिमुलेटेड/डेमो ज़िलावार वितरण और वास्तविक सत्यापित मत शामिल हैं। यह आधिकारिक चुनाव परिणाम नहीं है।',
     districtCandidateBreakdown: 'उम्मीदवारवार विभाजन',
+    howItWorksTitle: 'मतदान प्रक्रिया',
+    howItWorksStep1Title: 'नेतृत्व चुनें',
+    howItWorksStep1Body:
+      'उम्मीदवारों की निष्पक्ष प्रोफ़ाइल देखें और अपनी पसंद के नाम पर वोट चुनें।',
+    howItWorksStep2Title: 'Google सत्यापन',
+    howItWorksStep2Body:
+      'सभी 75 ज़िलों में प्रति Google खाते केवल एक सत्यापित सार्वजनिक मत मान्य है।',
+    howItWorksStep3Title: 'ज़िलावार व लाइव आँकड़े',
+    howItWorksStep3Body:
+      'अपनी आयु और उत्तर प्रदेश का ज़िला चुनकर लाइव परिणामों में जुड़ें।',
   },
 };

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clearPendingGoogleRedirect,
+  extractGoogleIdentityFromClaims,
   formatGoogleAuthError,
+  generateClientVoteProofId,
   isEmbeddedWebViewUserAgent,
   readPendingGoogleRedirect,
   savePendingGoogleRedirect,
@@ -101,3 +103,49 @@ test('formatGoogleAuthError produces clear messages for unauthorized-domain and 
   );
   assert.match(msgPopupHi, /पॉप-अप/);
 });
+
+test('extractGoogleIdentityFromClaims validates Firebase UID, verified email, and Google sub', () => {
+  const voter = extractGoogleIdentityFromClaims({
+    uid: 'FirebaseUidABC12345',
+    email: 'voter@gmail.com',
+    emailVerified: true,
+    displayName: 'UP Voter',
+    signInProvider: 'google.com',
+    claimGoogleIds: ['109876543210987654321'],
+  });
+  assert.deepEqual(voter, {
+    uid: 'FirebaseUidABC12345',
+    googleSub: '109876543210987654321',
+    email: 'voter@gmail.com',
+    name: 'UP Voter',
+  });
+
+  assert.throws(() =>
+    extractGoogleIdentityFromClaims({
+      uid: 'FirebaseUidABC12345',
+      email: 'voter@gmail.com',
+      emailVerified: false,
+      signInProvider: 'google.com',
+      claimGoogleIds: ['109876543210987654321'],
+    }),
+  );
+
+  assert.throws(() =>
+    extractGoogleIdentityFromClaims({
+      uid: 'FirebaseUidABC12345',
+      email: 'voter@gmail.com',
+      emailVerified: true,
+      signInProvider: 'password',
+      claimGoogleIds: ['109876543210987654321'],
+    }),
+  );
+});
+
+test('generateClientVoteProofId returns URL-safe 32-char IDs matching firestore.rules constraints', () => {
+  const a = generateClientVoteProofId();
+  const b = generateClientVoteProofId();
+  assert.notEqual(a, b);
+  assert.match(a, /^[a-zA-Z0-9_-]{16,64}$/);
+  assert.match(b, /^[a-zA-Z0-9_-]{16,64}$/);
+});
+

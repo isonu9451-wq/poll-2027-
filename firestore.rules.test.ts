@@ -14,15 +14,16 @@ test('firestore.rules enforces global deny, Google identity matching, and atomic
   assert.match(rulesText, /request\.auth\.token\.firebase\.sign_in_provider == 'google\.com'/);
   assert.match(rulesText, /request\.auth\.token\.email_verified == true/);
 
-  // Owner-only get, admin-only list, immutable votes
-  assert.match(rulesText, /match \/votes\/\{googleSub\}[\s\S]*allow get: if isValidGoogleSub\(googleSub\) && \(isAdmin\(\) \|\| isGoogleUser\(googleSub\)\);/);
-  assert.match(rulesText, /match \/votes\/\{googleSub\}[\s\S]*allow list: if isAdmin\(\);/);
-  assert.match(rulesText, /match \/votes\/\{googleSub\}[\s\S]*allow update: if false;/);
-  assert.match(rulesText, /match \/votes\/\{googleSub\}[\s\S]*allow delete: if false;/);
+  // Owner-only get (UID or legacy googleSub), admin-only list, immutable votes
+  assert.match(rulesText, /match \/votes\/\{voteId\}[\s\S]*allow get: if isValidUid\(voteId\) && \([\s\S]*voteId == request\.auth\.uid \|\| voteId == currentGoogleSub\(\)/);
+  assert.match(rulesText, /match \/votes\/\{voteId\}[\s\S]*allow list: if isAdmin\(\);/);
+  assert.match(rulesText, /match \/votes\/\{voteId\}[\s\S]*allow create: if hasGoogleIdentity\(\) &&[\s\S]*voteId == request\.auth\.uid &&[\s\S]*hasNotVotedYet\(\)/);
+  assert.match(rulesText, /match \/votes\/\{voteId\}[\s\S]*allow update: if false;/);
+  assert.match(rulesText, /match \/votes\/\{voteId\}[\s\S]*allow delete: if false;/);
 
-  // Atomic cross-document binding via existsAfter/getAfter
-  assert.match(rulesText, /getAfter\(\/databases\/\$\(database\)\/documents\/candidates\/\$\(incoming\(\)\.candidateId\)\)\.data\.lastVoteId == googleSub/);
-  assert.match(rulesText, /getAfter\(\/databases\/\$\(database\)\/documents\/districtStats\/\$\(incoming\(\)\.districtSlug\)\)\.data\.lastVoteId == googleSub/);
+  // Atomic cross-document binding via existsAfter/getAfter keyed on Firebase UID
+  assert.match(rulesText, /getAfter\(\/databases\/\$\(database\)\/documents\/candidates\/\$\(incoming\(\)\.candidateId\)\)\.data\.lastVoteId == request\.auth\.uid/);
+  assert.match(rulesText, /getAfter\(\/databases\/\$\(database\)\/documents\/districtStats\/\$\(incoming\(\)\.districtSlug\)\)\.data\.lastVoteId == request\.auth\.uid/);
 
   // Strict server timestamps and age boundaries
   assert.match(rulesText, /data\.createdAt == request\.time/);

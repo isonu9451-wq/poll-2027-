@@ -24,7 +24,8 @@ import {
 import {
   consumeGoogleRedirectResult,
   fetchPollSnapshot,
-  type GoogleAuthTokens,
+  subscribeToAuthState,
+  type AuthenticatedGoogleVoter,
 } from './lib/janmatFirestore';
 import {
   calculateCandidateStandings,
@@ -61,11 +62,10 @@ export default function App() {
     Record<string, DistrictStatRecord>
   >({});
 
-  const [googleClientId, setGoogleClientId] = useState<string>(
-    () =>
-      import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-      firebaseConfig.oAuthClientId ||
-      '',
+  const firebaseAuthConfigured = Boolean(
+    firebaseConfig.apiKey &&
+      firebaseConfig.authDomain &&
+      firebaseConfig.projectId,
   );
 
   const [profileCandidate, setProfileCandidate] =
@@ -74,7 +74,7 @@ export default function App() {
     null,
   );
   const [initialRedirectAuth, setInitialRedirectAuth] =
-    useState<GoogleAuthTokens | null>(null);
+    useState<AuthenticatedGoogleVoter | null>(null);
   const [initialRedirectError, setInitialRedirectError] = useState<string | null>(
     null,
   );
@@ -153,20 +153,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    fetch('/api/config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { googleClientId?: string } | null) => {
-        if (active && data?.googleClientId) {
-          setGoogleClientId(data.googleClientId);
-        }
-      })
-      .catch(() => {
-        // Keep Vite env / firebase-applet-config.json fallback
-      });
-    return () => {
-      active = false;
-    };
+    const unsubscribe = subscribeToAuthState(() => {
+      // Keep Firebase Auth state listener active across the session
+    });
+    return unsubscribe;
   }, []);
 
   const refreshPoll = useCallback(async () => {
@@ -356,7 +346,7 @@ export default function App() {
         candidate={voteCandidate}
         lang={lang}
         t={t}
-        googleClientId={googleClientId}
+        firebaseAuthConfigured={firebaseAuthConfigured}
         initialRedirectAuth={initialRedirectAuth}
         initialRedirectError={initialRedirectError}
         onConsumeInitialRedirect={() => {

@@ -14,9 +14,9 @@
         },
         "lastVoteId": {
           "type": "string",
-          "minLength": 10,
-          "maxLength": 32,
-          "pattern": "^[0-9]{10,32}$"
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
         },
         "updatedAt": {
           "type": "string",
@@ -48,9 +48,9 @@
         },
         "lastVoteId": {
           "type": "string",
-          "minLength": 10,
-          "maxLength": 32,
-          "pattern": "^[0-9]{10,32}$"
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
         },
         "updatedAt": {
           "type": "string",
@@ -68,9 +68,15 @@
     },
     "GoogleVoteRecord": {
       "title": "GoogleVoteRecord",
-      "description": "Owner-only Google-verified ballot record keyed by Google account sub ID enforcing one vote per account.",
+      "description": "Owner-only Google-verified ballot record keyed by Firebase Auth UID (with legacy googleSub guard) enforcing one vote per Google account.",
       "type": "object",
       "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
         "googleSub": {
           "type": "string",
           "minLength": 10,
@@ -106,6 +112,7 @@
         }
       },
       "required": [
+        "uid",
         "googleSub",
         "candidateId",
         "age",
@@ -180,9 +187,9 @@
       "schema": { "$ref": "#/entities/DistrictStat" },
       "description": "Public aggregated verified vote counters across all 75 UP districts (no PII)."
     },
-    "/votes/{googleSub}": {
+    "/votes/{voteId}": {
       "schema": { "$ref": "#/entities/GoogleVoteRecord" },
-      "description": "Google-verified individual vote record keyed by Google account sub; readable only by the matching Google account or admin."
+      "description": "Google-verified individual vote record keyed by Firebase Auth UID (with legacy googleSub lookup preserved); readable only by the matching Google account or admin."
     },
     "/contact_messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },

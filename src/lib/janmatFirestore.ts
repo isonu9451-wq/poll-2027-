@@ -1,11 +1,13 @@
 import {
   getRedirectResult,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
-  type UserCredential,
+  type Unsubscribe,
+  type User,
 } from 'firebase/auth';
 import {
   collection,
@@ -27,6 +29,7 @@ import type { UpRegion } from '../config/districts';
 import {
   calculateCandidateStandings,
   createEmptyCandidateVotesMap,
+  validateVoteSubmissionInput,
   type CandidateStanding,
   type DistrictStatRecord,
 } from '../shared/pollMath';
@@ -37,6 +40,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from './firebase';
+import { extractGoogleIdentityFromClaims } from './googleSignInFlow';
 
 export interface PollSnapshot {
   standings: CandidateStanding[];
@@ -102,40 +106,63 @@ export async function fetchPollSnapshot(): Promise<PollSnapshot> {
   };
 }
 
-export interface GoogleAuthTokens {
-  googleIdToken?: string;
-  firebaseIdToken: string;
+export interface AuthenticatedGoogleVoter {
+  uid: string;
+  googleSub: string;
+  email: string;
+  name: string;
 }
 
-async function extractAuthTokens(
-  userCredential: UserCredential,
-): Promise<GoogleAuthTokens> {
-  const oauthCredential = GoogleAuthProvider.credentialFromResult(userCredential);
-  const firebaseIdToken = await userCredential.user.getIdToken();
-  return {
-    googleIdToken: oauthCredential?.idToken ?? undefined,
-    firebaseIdToken,
-  };
+export function subscribeToAuthState(
+  onChange: (user: User | null) => void,
+): Unsubscribe {
+  return onAuthStateChanged(auth, onChange);
+}
+
+export async function resolveAuthenticatedGoogleVoter(
+  user: User,
+): Promise<AuthenticatedGoogleVoter> {
+  const tokenResult = await user.getIdTokenResult();
+  const firebaseClaims = tokenResult.claims?.firebase as
+    | { sign_in_provider?: string; identities?: Record<string, unknown[]> }
+    | undefined;
+
+  const claimGoogleIds = Array.isArray(firebaseClaims?.identities?.['google.com'])
+    ? firebaseClaims.identities['google.com']
+    : [];
+  const providerUids = user.providerData
+    .filter((p) => p.providerId === 'google.com')
+    .map((p) => p.uid);
+
+  return extractGoogleIdentityFromClaims({
+    uid: user.uid,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    displayName: user.displayName,
+    signInProvider: tokenResult.signInProvider ?? firebaseClaims?.sign_in_provider,
+    providerUids,
+    claimGoogleIds,
+  });
 }
 
 /**
  * Starts Google OAuth sign-in via Firebase Auth's popup flow.
  * Must be invoked directly inside a user click/tap handler so mobile browsers
- * (Android Chrome and iPhone Safari) preserve user activation.
+ * (Android Chrome and iPhone Safari) retain user activation.
  */
-export async function signInWithGooglePopup(): Promise<GoogleAuthTokens> {
+export async function signInWithGooglePopup(): Promise<AuthenticatedGoogleVoter> {
   const result = await signInWithPopup(auth, googleProvider);
-  return extractAuthTokens(result);
+  return resolveAuthenticatedGoogleVoter(result.user);
 }
 
 export async function startGoogleRedirectSignIn(): Promise<void> {
   await signInWithRedirect(auth, googleProvider);
 }
 
-export async function consumeGoogleRedirectResult(): Promise<GoogleAuthTokens | null> {
+export async function consumeGoogleRedirectResult(): Promise<AuthenticatedGoogleVoter | null> {
   const result = await getRedirectResult(auth);
   if (!result) return null;
-  return extractAuthTokens(result);
+  return resolveAuthenticatedGoogleVoter(result.user);
 }
 
 export async function signInFirebaseWithGoogleCredential(
@@ -153,16 +180,33 @@ export async function signOutFirebaseSession(): Promise<void> {
   }
 }
 
-export async function checkUserAlreadyVoted(googleSub: string): Promise<boolean> {
+export async function checkUserAlreadyVoted(
+  uid: string,
+  googleSub?: string,
+): Promise<boolean> {
   try {
-    const voteSnap = await getDoc(doc(db, 'votes', googleSub));
-    return voteSnap.exists();
+    const uidSnap = await getDoc(doc(db, 'votes', uid));
+    if (uidSnap.exists()) {
+      return true;
+    }
+
+    if (
+      googleSub &&
+      /^[0-9]{10,32}$/.test(googleSub) &&
+      googleSub !== uid
+    ) {
+      const legacySnap = await getDoc(doc(db, 'votes', googleSub));
+      return legacySnap.exists();
+    }
+
+    return false;
   } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `votes/${googleSub}`);
+    handleFirestoreError(err, OperationType.GET, `votes/${uid}`);
   }
 }
 
 export async function submitVerifiedVoteTransaction(params: {
+  uid: string;
   googleSub: string;
   candidateId: CandidateId;
   age: number;
@@ -170,20 +214,36 @@ export async function submitVerifiedVoteTransaction(params: {
   region: UpRegion;
   voteProofId: string;
 }): Promise<void> {
-  const { googleSub, candidateId, age, districtSlug, region, voteProofId } = params;
-  const voteRef = doc(db, 'votes', googleSub);
+  const { uid, googleSub, age, voteProofId } = params;
+  const validation = validateVoteSubmissionInput({
+    candidateId: params.candidateId,
+    age,
+    districtSlug: params.districtSlug,
+  });
+  if (!validation.ok) {
+    throw new Error(validation.error);
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Your Google Sign-In session expired. Please sign in again.');
+  }
+
+  const { candidateId, districtSlug, region } = validation;
+  const voteRef = doc(db, 'votes', uid);
+  const hasLegacySub = /^[0-9]{10,32}$/.test(googleSub) && googleSub !== uid;
+  const legacyVoteRef = hasLegacySub ? doc(db, 'votes', googleSub) : null;
   const candidateRef = doc(db, 'candidates', candidateId);
   const districtRef = doc(db, 'districtStats', districtSlug);
 
   try {
     await runTransaction(db, async (tx) => {
-      const [voteSnap, candidateSnap, districtSnap] = await Promise.all([
+      const [voteSnap, legacyVoteSnap, candidateSnap, districtSnap] = await Promise.all([
         tx.get(voteRef),
+        legacyVoteRef ? tx.get(legacyVoteRef) : Promise.resolve(null),
         tx.get(candidateRef),
         tx.get(districtRef),
       ]);
 
-      if (voteSnap.exists()) {
+      if (voteSnap.exists() || legacyVoteSnap?.exists()) {
         throw new Error('ALREADY_VOTED');
       }
 
@@ -207,9 +267,10 @@ export async function submitVerifiedVoteTransaction(params: {
       nextCandidateVotes[candidateId] += 1;
 
       tx.set(voteRef, {
+        uid,
         googleSub,
         candidateId,
-        age,
+        age: validation.age,
         districtSlug,
         region,
         voteProofId,
@@ -219,7 +280,7 @@ export async function submitVerifiedVoteTransaction(params: {
       tx.set(candidateRef, {
         candidateId,
         verifiedVotes: prevCandidateVerified + 1,
-        lastVoteId: googleSub,
+        lastVoteId: uid,
         updatedAt: serverTimestamp(),
       });
 
@@ -228,7 +289,7 @@ export async function submitVerifiedVoteTransaction(params: {
         region,
         totalVerifiedVotes: prevDistrictTotal + 1,
         candidateVotes: nextCandidateVotes,
-        lastVoteId: googleSub,
+        lastVoteId: uid,
         updatedAt: serverTimestamp(),
       });
     });
@@ -236,7 +297,7 @@ export async function submitVerifiedVoteTransaction(params: {
     if (err instanceof Error && err.message === 'ALREADY_VOTED') {
       throw err;
     }
-    handleFirestoreError(err, OperationType.WRITE, `votes/${googleSub}`);
+    handleFirestoreError(err, OperationType.WRITE, `votes/${uid}`);
   }
 }
 

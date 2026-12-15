@@ -18,6 +18,7 @@ import type { Translations } from '../config/i18n';
 import {
   clearPendingGoogleRedirect,
   formatGoogleAuthError,
+  generateClientVoteProofId,
   getFirebaseErrorCode,
   isEmbeddedWebViewUserAgent,
   savePendingGoogleRedirect,
@@ -29,25 +30,20 @@ import {
   signOutFirebaseSession,
   startGoogleRedirectSignIn,
   submitVerifiedVoteTransaction,
-  type GoogleAuthTokens,
+  type AuthenticatedGoogleVoter,
 } from '../lib/janmatFirestore';
-import type { CandidateStanding } from '../shared/pollMath';
+import {
+  validateVoteSubmissionInput,
+  type CandidateStanding,
+} from '../shared/pollMath';
 import { CandidateAvatar } from './CandidateAvatar';
-
-interface VerifiedGoogleUser {
-  credential?: string;
-  firebaseIdToken: string;
-  googleSub: string;
-  email: string;
-  name: string;
-}
 
 interface VoteFlowSheetProps {
   candidate: CandidateStanding | null;
   lang: Language;
   t: Translations;
-  googleClientId: string;
-  initialRedirectAuth?: GoogleAuthTokens | null;
+  firebaseAuthConfigured: boolean;
+  initialRedirectAuth?: AuthenticatedGoogleVoter | null;
   initialRedirectError?: string | null;
   onConsumeInitialRedirect?: () => void;
   onClose: () => void;
@@ -61,7 +57,7 @@ export function VoteFlowSheet({
   candidate,
   lang,
   t,
-  googleClientId,
+  firebaseAuthConfigured,
   initialRedirectAuth,
   initialRedirectError,
   onConsumeInitialRedirect,
@@ -70,7 +66,7 @@ export function VoteFlowSheet({
 }: VoteFlowSheetProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 'success'>(1);
   const [consentChecked, setConsentChecked] = useState(false);
-  const [googleUser, setGoogleUser] = useState<VerifiedGoogleUser | null>(null);
+  const [googleUser, setGoogleUser] = useState<AuthenticatedGoogleVoter | null>(null);
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [alreadyVoted, setAlreadyVoted] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -112,48 +108,16 @@ export function VoteFlowSheet({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [candidate, submitting, verifyingGoogle, onClose]);
 
-  const verifyServerGoogleSession = useCallback(
-    async (tokens: GoogleAuthTokens) => {
+  const verifyVoterEligibility = useCallback(
+    async (voter: AuthenticatedGoogleVoter) => {
       setVerifyingGoogle(true);
       setAuthError(null);
       setAlreadyVoted(false);
 
       try {
-        const res = await fetch('/api/auth/google', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            credential: tokens.googleIdToken,
-            firebaseIdToken: tokens.firebaseIdToken,
-          }),
-        });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          googleSub?: string;
-          email?: string;
-          name?: string;
-          error?: string;
-        };
+        const votedBefore = await checkUserAlreadyVoted(voter.uid, voter.googleSub);
 
-        if (!res.ok || !data.ok || !data.googleSub || !data.email) {
-          setAuthError(
-            data.error ||
-              (lang === 'hi'
-                ? 'Google खाते की पुष्टि नहीं हो सकी। कृपया फिर से प्रयास करें।'
-                : 'Unable to verify Google account. Please try again.'),
-          );
-          return;
-        }
-
-        const votedBefore = await checkUserAlreadyVoted(data.googleSub);
-
-        setGoogleUser({
-          credential: tokens.googleIdToken,
-          firebaseIdToken: tokens.firebaseIdToken,
-          googleSub: data.googleSub,
-          email: data.email,
-          name: data.name || data.email,
-        });
+        setGoogleUser(voter);
 
         if (votedBefore) {
           setAlreadyVoted(true);
@@ -172,10 +136,10 @@ export function VoteFlowSheet({
 
   useEffect(() => {
     if (!candidate || !initialRedirectAuth) return;
-    const tokens = initialRedirectAuth;
+    const voter = initialRedirectAuth;
     onConsumeInitialRedirect?.();
-    void verifyServerGoogleSession(tokens);
-  }, [candidate, initialRedirectAuth, onConsumeInitialRedirect, verifyServerGoogleSession]);
+    void verifyVoterEligibility(voter);
+  }, [candidate, initialRedirectAuth, onConsumeInitialRedirect, verifyVoterEligibility]);
 
   const handleGoogleSignInClick = () => {
     if (!candidate || !consentChecked || verifyingGoogle) return;
@@ -198,9 +162,9 @@ export function VoteFlowSheet({
     setVerifyingGoogle(true);
 
     void popupPromise
-      .then(async (tokens) => {
+      .then(async (voter) => {
         clearPendingGoogleRedirect();
-        await verifyServerGoogleSession(tokens);
+        await verifyVoterEligibility(voter);
       })
       .catch(async (err: unknown) => {
         const code = getFirebaseErrorCode(err);
@@ -276,55 +240,30 @@ export function VoteFlowSheet({
     setSubmitting(true);
     setSubmitError(null);
 
+    const validation = validateVoteSubmissionInput({
+      candidateId: candidate.id,
+      age,
+      districtSlug: selectedDistrict.slug,
+    });
+
+    if (!validation.ok) {
+      setSubmitError(validation.error);
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      const res = await fetch('/api/vote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          credential: googleUser.credential,
-          firebaseIdToken: googleUser.firebaseIdToken,
-          candidateId: candidate.id,
-          age,
-          districtSlug: selectedDistrict.slug,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        voteProofId?: string;
-        googleSub?: string;
-        candidateId?: CandidateId;
-        age?: number;
-        districtSlug?: string;
-        region?: DistrictConfig['region'];
-        error?: string;
-      };
-
-      if (
-        !res.ok ||
-        !data.ok ||
-        !data.voteProofId ||
-        !data.googleSub ||
-        !data.candidateId ||
-        !data.age ||
-        !data.districtSlug ||
-        !data.region
-      ) {
-        setSubmitError(
-          data.error || 'Could not validate your vote. Please try again.',
-        );
-        return;
-      }
-
       await submitVerifiedVoteTransaction({
-        googleSub: data.googleSub,
-        candidateId: data.candidateId,
-        age: data.age,
-        districtSlug: data.districtSlug,
-        region: data.region,
-        voteProofId: data.voteProofId,
+        uid: googleUser.uid,
+        googleSub: googleUser.googleSub,
+        candidateId: validation.candidateId,
+        age: validation.age,
+        districtSlug: validation.districtSlug,
+        region: validation.region,
+        voteProofId: generateClientVoteProofId(),
       });
 
-      onVoteSuccess(data.candidateId);
+      onVoteSuccess(validation.candidateId);
       setStep('success');
     } catch (err) {
       if (err instanceof Error && err.message === 'ALREADY_VOTED') {
@@ -511,7 +450,7 @@ export function VoteFlowSheet({
                     </span>
                   </label>
 
-                  {!googleClientId ? (
+                  {!firebaseAuthConfigured ? (
                     <div className="p-4 rounded-sm bg-[#E9E4D9] border border-[#CFC8BA] space-y-1.5">
                       <p className="text-sm font-medium text-[#292B25]">
                         {t.googleUnconfiguredTitle}

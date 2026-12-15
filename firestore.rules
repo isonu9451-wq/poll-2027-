@@ -25,6 +25,10 @@ service cloud.firestore {
       return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-z0-9-]+$');
     }
 
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 6 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isValidMessageId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -47,14 +51,23 @@ service cloud.firestore {
              region in ['Paschim UP', 'Rohilkhand', 'Braj', 'Awadh', 'Bundelkhand', 'Purvanchal'];
     }
 
-    function isGoogleUser(googleSub) {
+    function hasGoogleIdentity() {
       return isSignedIn() &&
-             isValidGoogleSub(googleSub) &&
+             isValidUid(request.auth.uid) &&
              request.auth.token.email_verified == true &&
              request.auth.token.firebase.sign_in_provider == 'google.com' &&
              'google.com' in request.auth.token.firebase.identities &&
              request.auth.token.firebase.identities['google.com'].size() > 0 &&
-             request.auth.token.firebase.identities['google.com'][0] == googleSub;
+             isValidGoogleSub(request.auth.token.firebase.identities['google.com'][0]);
+    }
+
+    function currentGoogleSub() {
+      return request.auth.token.firebase.identities['google.com'][0];
+    }
+
+    function hasNotVotedYet() {
+      return !exists(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+             !exists(/databases/$(database)/documents/votes/$(currentGoogleSub()));
     }
 
     function isBootstrappedAdmin() {
@@ -81,7 +94,7 @@ service cloud.firestore {
              data.verifiedVotes is int &&
              data.verifiedVotes >= 0 &&
              data.verifiedVotes <= 100000000 &&
-             isValidGoogleSub(data.lastVoteId) &&
+             isValidUid(data.lastVoteId) &&
              data.updatedAt == request.time;
     }
 
@@ -126,22 +139,25 @@ service cloud.firestore {
              data.totalVerifiedVotes >= 0 &&
              data.totalVerifiedVotes <= 100000000 &&
              isValidCandidateVotesMap(data.candidateVotes, data.totalVerifiedVotes) &&
-             isValidGoogleSub(data.lastVoteId) &&
+             isValidUid(data.lastVoteId) &&
              data.updatedAt == request.time;
     }
 
-    function isValidGoogleVote(data, googleSub) {
+    function isValidGoogleVote(data, voteId) {
       return data.keys().hasAll([
-               'googleSub', 'candidateId', 'age', 'districtSlug',
+               'uid', 'googleSub', 'candidateId', 'age', 'districtSlug',
                'region', 'voteProofId', 'createdAt'
              ]) &&
              data.keys().hasOnly([
-               'googleSub', 'candidateId', 'age', 'districtSlug',
+               'uid', 'googleSub', 'candidateId', 'age', 'districtSlug',
                'region', 'voteProofId', 'createdAt'
              ]) &&
-             isValidGoogleSub(googleSub) &&
+             isValidUid(voteId) &&
+             isValidUid(data.uid) &&
+             data.uid == voteId &&
+             data.uid == request.auth.uid &&
              isValidGoogleSub(data.googleSub) &&
-             data.googleSub == googleSub &&
+             data.googleSub == currentGoogleSub() &&
              isValidCandidateId(data.candidateId) &&
              data.age is int &&
              data.age >= 18 &&
@@ -178,24 +194,24 @@ service cloud.firestore {
       allow create: if isValidCandidateId(candidateId) &&
                     isValidCandidateTally(incoming(), candidateId) && (
         isAdmin() || (
-          isSignedIn() &&
+          hasGoogleIdentity() &&
           incoming().verifiedVotes == 1 &&
-          isGoogleUser(incoming().lastVoteId) &&
-          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId == candidateId
+          incoming().lastVoteId == request.auth.uid &&
+          hasNotVotedYet() &&
+          existsAfter(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.candidateId == candidateId
         )
       );
       allow update: if isValidCandidateId(candidateId) &&
                     isValidCandidateTally(incoming(), candidateId) && (
         isAdmin() || (
-          isSignedIn() &&
+          hasGoogleIdentity() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['verifiedVotes', 'lastVoteId', 'updatedAt']) &&
           incoming().verifiedVotes == existing().verifiedVotes + 1 &&
-          isGoogleUser(incoming().lastVoteId) &&
-          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId == candidateId
+          incoming().lastVoteId == request.auth.uid &&
+          hasNotVotedYet() &&
+          existsAfter(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.candidateId == candidateId
         )
       );
       allow delete: if false;
@@ -208,31 +224,31 @@ service cloud.firestore {
       allow create: if isValidId(districtSlug) &&
                     isValidDistrictStat(incoming(), districtSlug) && (
         isAdmin() || (
-          isSignedIn() &&
+          hasGoogleIdentity() &&
           incoming().totalVerifiedVotes == 1 &&
-          isGoogleUser(incoming().lastVoteId) &&
-          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.districtSlug == districtSlug &&
-          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.region == incoming().region &&
-          incoming().candidateVotes[getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId] == 1
+          incoming().lastVoteId == request.auth.uid &&
+          hasNotVotedYet() &&
+          existsAfter(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.districtSlug == districtSlug &&
+          getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.region == incoming().region &&
+          incoming().candidateVotes[getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.candidateId] == 1
         )
       );
       allow update: if isValidId(districtSlug) &&
                     isValidDistrictStat(incoming(), districtSlug) && (
         isAdmin() || (
-          isSignedIn() &&
+          hasGoogleIdentity() &&
           incoming().diff(existing()).affectedKeys().hasOnly(['totalVerifiedVotes', 'candidateVotes', 'lastVoteId', 'updatedAt']) &&
           incoming().region == existing().region &&
           incoming().totalVerifiedVotes == existing().totalVerifiedVotes + 1 &&
-          isGoogleUser(incoming().lastVoteId) &&
-          !exists(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          existsAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)) &&
-          getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.districtSlug == districtSlug &&
+          incoming().lastVoteId == request.auth.uid &&
+          hasNotVotedYet() &&
+          existsAfter(/databases/$(database)/documents/votes/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.districtSlug == districtSlug &&
           isMonotonicCandidateMapIncrement(
             existing().candidateVotes,
             incoming().candidateVotes,
-            getAfter(/databases/$(database)/documents/votes/$(incoming().lastVoteId)).data.candidateId
+            getAfter(/databases/$(database)/documents/votes/$(request.auth.uid)).data.candidateId
           )
         )
       );
@@ -240,14 +256,18 @@ service cloud.firestore {
     }
 
     // 6. Google-Verified Vote Records (Owner-Only Get, Zero Public List, Immutable)
-    match /votes/{googleSub} {
-      allow get: if isValidGoogleSub(googleSub) && (isAdmin() || isGoogleUser(googleSub));
+    match /votes/{voteId} {
+      allow get: if isValidUid(voteId) && (
+        isAdmin() ||
+        (hasGoogleIdentity() && (voteId == request.auth.uid || voteId == currentGoogleSub()))
+      );
       allow list: if isAdmin();
-      allow create: if isGoogleUser(googleSub) &&
-                    isValidGoogleVote(incoming(), googleSub) &&
-                    !exists(/databases/$(database)/documents/votes/$(googleSub)) &&
-                    getAfter(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.lastVoteId == googleSub &&
-                    getAfter(/databases/$(database)/documents/districtStats/$(incoming().districtSlug)).data.lastVoteId == googleSub;
+      allow create: if hasGoogleIdentity() &&
+                    voteId == request.auth.uid &&
+                    isValidGoogleVote(incoming(), voteId) &&
+                    hasNotVotedYet() &&
+                    getAfter(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.lastVoteId == request.auth.uid &&
+                    getAfter(/databases/$(database)/documents/districtStats/$(incoming().districtSlug)).data.lastVoteId == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }

@@ -16,7 +16,16 @@ import { VoteFlowSheet } from './components/VoteFlowSheet';
 import { CANDIDATES, type CandidateId, type Language } from './config/candidates';
 import { TRANSLATIONS } from './config/i18n';
 import { usePWAInstall } from './hooks/usePWAInstall';
-import { fetchPollSnapshot } from './lib/janmatFirestore';
+import {
+  clearPendingGoogleRedirect,
+  formatGoogleAuthError,
+  readPendingGoogleRedirect,
+} from './lib/googleSignInFlow';
+import {
+  consumeGoogleRedirectResult,
+  fetchPollSnapshot,
+  type GoogleAuthTokens,
+} from './lib/janmatFirestore';
 import {
   calculateCandidateStandings,
   type CandidateStanding,
@@ -64,6 +73,11 @@ export default function App() {
   const [voteCandidate, setVoteCandidate] = useState<CandidateStanding | null>(
     null,
   );
+  const [initialRedirectAuth, setInitialRedirectAuth] =
+    useState<GoogleAuthTokens | null>(null);
+  const [initialRedirectError, setInitialRedirectError] = useState<string | null>(
+    null,
+  );
   const [sessionVotedCandidateId, setSessionVotedCandidateId] =
     useState<CandidateId | null>(null);
 
@@ -90,6 +104,53 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  useEffect(() => {
+    let active = true;
+    const pending = readPendingGoogleRedirect();
+
+    consumeGoogleRedirectResult()
+      .then((tokens) => {
+        if (!active) return;
+        if (tokens) {
+          clearPendingGoogleRedirect();
+          const targetId = pending?.candidateId ?? CANDIDATES[0].id;
+          const matched =
+            standings.find((c) => c.id === targetId) ?? standings[0];
+          setInitialRedirectAuth(tokens);
+          setInitialRedirectError(null);
+          setVoteCandidate(matched);
+        } else if (pending) {
+          clearPendingGoogleRedirect();
+          const matched =
+            standings.find((c) => c.id === pending.candidateId) ?? standings[0];
+          setInitialRedirectAuth(null);
+          setInitialRedirectError(
+            lang === 'hi'
+              ? 'ब्राउज़र ने रीडायरेक्ट साइन-इन सत्र ब्लॉक कर दिया। कृपया इस साइट के लिए पॉप-अप अनुमति दें और फिर से प्रयास करें।'
+              : 'Your browser blocked the redirect sign-in session. Please allow popups for this site and tap Continue with Google again.',
+          );
+          setVoteCandidate(matched);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        clearPendingGoogleRedirect();
+        if (pending) {
+          const matched =
+            standings.find((c) => c.id === pending.candidateId) ?? standings[0];
+          setInitialRedirectAuth(null);
+          setInitialRedirectError(formatGoogleAuthError(err, lang));
+          setVoteCandidate(matched);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+    // Run once on mount to complete any pending OAuth redirect flow
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -296,7 +357,17 @@ export default function App() {
         lang={lang}
         t={t}
         googleClientId={googleClientId}
-        onClose={() => setVoteCandidate(null)}
+        initialRedirectAuth={initialRedirectAuth}
+        initialRedirectError={initialRedirectError}
+        onConsumeInitialRedirect={() => {
+          setInitialRedirectAuth(null);
+          setInitialRedirectError(null);
+        }}
+        onClose={() => {
+          setVoteCandidate(null);
+          setInitialRedirectAuth(null);
+          setInitialRedirectError(null);
+        }}
         onVoteSuccess={(votedId) => {
           setSessionVotedCandidateId(votedId);
           void refreshPoll();

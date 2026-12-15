@@ -6,7 +6,7 @@ import firebaseConfig from './firebase-applet-config.json' with { type: 'json' }
 import {
   GoogleAuthError,
   mintVoteProofId,
-  verifyGoogleIdToken,
+  verifyAuthCredential,
 } from './src/server/googleAuth.ts';
 import { validateVoteSubmissionInput } from './src/shared/pollMath.ts';
 
@@ -41,16 +41,20 @@ async function startServer(): Promise<void> {
     const googleClientId = getGoogleClientId();
     res.json({
       googleClientId,
-      configured: Boolean(googleClientId),
+      configured: Boolean(googleClientId && firebaseConfig.authDomain),
     });
   });
 
   app.post('/api/auth/google', async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
-    const credential = body.credential;
 
     try {
-      const identity = await verifyGoogleIdToken(credential, getGoogleClientId());
+      const identity = await verifyAuthCredential({
+        credential: body.credential,
+        firebaseIdToken: body.firebaseIdToken,
+        googleClientId: getGoogleClientId(),
+        firebaseProjectId: firebaseConfig.projectId || '',
+      });
       res.json({
         ok: true,
         googleSub: identity.googleSub,
@@ -94,10 +98,12 @@ async function startServer(): Promise<void> {
     }
 
     try {
-      const identity = await verifyGoogleIdToken(
-        body.credential,
-        getGoogleClientId(),
-      );
+      const identity = await verifyAuthCredential({
+        credential: body.credential,
+        firebaseIdToken: body.firebaseIdToken,
+        googleClientId: getGoogleClientId(),
+        firebaseProjectId: firebaseConfig.projectId || '',
+      });
       const voteProofId = mintVoteProofId({
         googleSub: identity.googleSub,
         candidateId: validation.candidateId,

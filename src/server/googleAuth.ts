@@ -42,6 +42,49 @@ export type TokenVerifierFn = (
   audience: string,
 ) => Promise<TokenPayload | undefined>;
 
+export interface FirebaseIdTokenPayload extends TokenPayload {
+  auth_time?: number;
+  firebase?: {
+    sign_in_provider?: string;
+    identities?: Record<string, unknown>;
+  };
+}
+
+export type FirebaseTokenVerifierFn = (
+  idToken: string,
+  projectId: string,
+) => Promise<FirebaseIdTokenPayload | undefined>;
+
+const FIREBASE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedFirebaseCerts: {
+  certs: Record<string, string>;
+  expiresAt: number;
+} | null = null;
+
+async function getFirebasePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedFirebaseCerts && now < cachedFirebaseCerts.expiresAt) {
+    return cachedFirebaseCerts.certs;
+  }
+
+  const res = await fetch(FIREBASE_CERTS_URL);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Firebase public certificates (${res.status}).`);
+  }
+  const certs = (await res.json()) as Record<string, string>;
+  const cacheControl = res.headers.get('cache-control') || '';
+  const maxAgeMatch = /max-age=(\d+)/i.exec(cacheControl);
+  const maxAgeMs = maxAgeMatch ? Number(maxAgeMatch[1]) * 1000 : 300_000;
+
+  cachedFirebaseCerts = {
+    certs,
+    expiresAt: now + Math.max(60_000, maxAgeMs),
+  };
+  return certs;
+}
+
 async function defaultVerifyToken(
   idToken: string,
   audience: string,
@@ -52,6 +95,21 @@ async function defaultVerifyToken(
     audience,
   });
   return ticket.getPayload();
+}
+
+async function defaultVerifyFirebaseToken(
+  idToken: string,
+  projectId: string,
+): Promise<FirebaseIdTokenPayload | undefined> {
+  const client = getOAuthClient(projectId);
+  const certs = await getFirebasePublicCerts();
+  const ticket = await client.verifySignedJwtWithCertsAsync(
+    idToken,
+    certs,
+    projectId,
+    [`https://securetoken.google.com/${projectId}`],
+  );
+  return ticket.getPayload() as FirebaseIdTokenPayload | undefined;
 }
 
 export function isValidGoogleSubFormat(sub: unknown): sub is string {
@@ -121,6 +179,110 @@ export async function verifyGoogleIdToken(
     name: payload.name || payload.email,
     picture: payload.picture,
   };
+}
+
+export async function verifyFirebaseGoogleIdToken(
+  firebaseIdToken: unknown,
+  firebaseProjectId: string,
+  verifyFn: FirebaseTokenVerifierFn = defaultVerifyFirebaseToken,
+): Promise<VerifiedGoogleIdentity> {
+  if (!firebaseProjectId || !firebaseProjectId.trim()) {
+    throw new GoogleAuthError(
+      503,
+      'FIREBASE_AUTH_UNCONFIGURED',
+      'Firebase Authentication is not configured on the server.',
+    );
+  }
+
+  const token = typeof firebaseIdToken === 'string' ? firebaseIdToken.trim() : '';
+  if (!token || token.split('.').length !== 3) {
+    throw new GoogleAuthError(
+      400,
+      'INVALID_CREDENTIAL_FORMAT',
+      'A valid Google Sign-In credential is required.',
+    );
+  }
+
+  let payload: FirebaseIdTokenPayload | undefined;
+  try {
+    payload = await verifyFn(token, firebaseProjectId.trim());
+  } catch {
+    throw new GoogleAuthError(
+      401,
+      'GOOGLE_TOKEN_INVALID',
+      'Google Sign-In session expired or could not be verified. Please sign in again.',
+    );
+  }
+
+  if (!payload) {
+    throw new GoogleAuthError(
+      401,
+      'GOOGLE_TOKEN_EMPTY',
+      'Google verification returned an empty identity payload.',
+    );
+  }
+
+  if (
+    !payload.firebase ||
+    payload.firebase.sign_in_provider !== 'google.com' ||
+    !payload.firebase.identities ||
+    !Array.isArray(payload.firebase.identities['google.com'])
+  ) {
+    throw new GoogleAuthError(
+      403,
+      'GOOGLE_PROVIDER_REQUIRED',
+      'Google Sign-In is required to cast a vote.',
+    );
+  }
+
+  const googleSub = payload.firebase.identities['google.com'][0];
+  if (!isValidGoogleSubFormat(googleSub)) {
+    throw new GoogleAuthError(
+      401,
+      'GOOGLE_SUB_INVALID',
+      'Google account identifier format is invalid.',
+    );
+  }
+
+  if (payload.email_verified !== true || !payload.email) {
+    throw new GoogleAuthError(
+      403,
+      'GOOGLE_EMAIL_UNVERIFIED',
+      'A verified Google account email address is required to vote.',
+    );
+  }
+
+  return {
+    googleSub,
+    email: payload.email,
+    name: payload.name || payload.email,
+    picture: payload.picture,
+  };
+}
+
+export async function verifyAuthCredential(params: {
+  credential?: unknown;
+  firebaseIdToken?: unknown;
+  googleClientId: string;
+  firebaseProjectId: string;
+  verifyGoogleFn?: TokenVerifierFn;
+  verifyFirebaseFn?: FirebaseTokenVerifierFn;
+}): Promise<VerifiedGoogleIdentity> {
+  const rawGoogleToken =
+    typeof params.credential === 'string' ? params.credential.trim() : '';
+  if (rawGoogleToken) {
+    return verifyGoogleIdToken(
+      rawGoogleToken,
+      params.googleClientId,
+      params.verifyGoogleFn,
+    );
+  }
+
+  return verifyFirebaseGoogleIdToken(
+    params.firebaseIdToken,
+    params.firebaseProjectId,
+    params.verifyFirebaseFn,
+  );
 }
 
 export function mintVoteProofId(input: {

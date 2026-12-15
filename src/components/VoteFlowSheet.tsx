@@ -16,44 +16,27 @@ import {
 import { REGION_LABELS, UP_DISTRICTS, type DistrictConfig } from '../config/districts';
 import type { Translations } from '../config/i18n';
 import {
+  clearPendingGoogleRedirect,
+  formatGoogleAuthError,
+  getFirebaseErrorCode,
+  isEmbeddedWebViewUserAgent,
+  savePendingGoogleRedirect,
+  shouldFallbackToRedirect,
+} from '../lib/googleSignInFlow';
+import {
   checkUserAlreadyVoted,
-  signInFirebaseWithGoogleCredential,
+  signInWithGooglePopup,
   signOutFirebaseSession,
+  startGoogleRedirectSignIn,
   submitVerifiedVoteTransaction,
+  type GoogleAuthTokens,
 } from '../lib/janmatFirestore';
 import type { CandidateStanding } from '../shared/pollMath';
 import { CandidateAvatar } from './CandidateAvatar';
 
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        id?: {
-          initialize: (config: {
-            client_id: string;
-            callback: (response: { credential?: string }) => void;
-            auto_select?: boolean;
-          }) => void;
-          renderButton: (
-            parent: HTMLElement,
-            options: {
-              theme?: 'outline' | 'filled_blue' | 'filled_black';
-              size?: 'large' | 'medium' | 'small';
-              width?: number;
-              text?: string;
-              shape?: 'rectangular' | 'pill';
-              locale?: string;
-            },
-          ) => void;
-          disableAutoSelect?: () => void;
-        };
-      };
-    };
-  }
-}
-
 interface VerifiedGoogleUser {
-  credential: string;
+  credential?: string;
+  firebaseIdToken: string;
   googleSub: string;
   email: string;
   name: string;
@@ -64,6 +47,9 @@ interface VoteFlowSheetProps {
   lang: Language;
   t: Translations;
   googleClientId: string;
+  initialRedirectAuth?: GoogleAuthTokens | null;
+  initialRedirectError?: string | null;
+  onConsumeInitialRedirect?: () => void;
   onClose: () => void;
   onVoteSuccess: (candidateId: CandidateId) => void;
 }
@@ -76,6 +62,9 @@ export function VoteFlowSheet({
   lang,
   t,
   googleClientId,
+  initialRedirectAuth,
+  initialRedirectError,
+  onConsumeInitialRedirect,
   onClose,
   onVoteSuccess,
 }: VoteFlowSheetProps) {
@@ -85,7 +74,6 @@ export function VoteFlowSheet({
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [alreadyVoted, setAlreadyVoted] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [gisUnavailable, setGisUnavailable] = useState(false);
 
   const [age, setAge] = useState<number>(25);
   const [districtSearch, setDistrictSearch] = useState('');
@@ -95,24 +83,23 @@ export function VoteFlowSheet({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const gsiContainerRef = useRef<HTMLDivElement>(null);
   const wheelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!candidate) return;
     setStep(1);
-    setConsentChecked(false);
+    setConsentChecked(Boolean(initialRedirectAuth || initialRedirectError));
     setGoogleUser(null);
     setVerifyingGoogle(false);
     setAlreadyVoted(false);
-    setAuthError(null);
+    setAuthError(initialRedirectError ?? null);
     setAge(25);
     setDistrictSearch('');
     setSelectedDistrict(null);
     setSubmitting(false);
     setSubmitError(null);
     setLinkCopied(false);
-  }, [candidate]);
+  }, [candidate, initialRedirectAuth, initialRedirectError]);
 
   useEffect(() => {
     if (!candidate) return;
@@ -125,113 +112,114 @@ export function VoteFlowSheet({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [candidate, submitting, verifyingGoogle, onClose]);
 
-  const handleGoogleCredential = useCallback(async (credential: string) => {
-    setVerifyingGoogle(true);
-    setAuthError(null);
-    setAlreadyVoted(false);
+  const verifyServerGoogleSession = useCallback(
+    async (tokens: GoogleAuthTokens) => {
+      setVerifyingGoogle(true);
+      setAuthError(null);
+      setAlreadyVoted(false);
 
-    try {
-      const res = await fetch('/api/auth/google', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        googleSub?: string;
-        email?: string;
-        name?: string;
-        error?: string;
-      };
+      try {
+        const res = await fetch('/api/auth/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            credential: tokens.googleIdToken,
+            firebaseIdToken: tokens.firebaseIdToken,
+          }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          googleSub?: string;
+          email?: string;
+          name?: string;
+          error?: string;
+        };
 
-      if (!res.ok || !data.ok || !data.googleSub || !data.email) {
-        setAuthError(
-          data.error ||
-            'Unable to verify Google account. Please try again.',
-        );
-        return;
+        if (!res.ok || !data.ok || !data.googleSub || !data.email) {
+          setAuthError(
+            data.error ||
+              (lang === 'hi'
+                ? 'Google खाते की पुष्टि नहीं हो सकी। कृपया फिर से प्रयास करें।'
+                : 'Unable to verify Google account. Please try again.'),
+          );
+          return;
+        }
+
+        const votedBefore = await checkUserAlreadyVoted(data.googleSub);
+
+        setGoogleUser({
+          credential: tokens.googleIdToken,
+          firebaseIdToken: tokens.firebaseIdToken,
+          googleSub: data.googleSub,
+          email: data.email,
+          name: data.name || data.email,
+        });
+
+        if (votedBefore) {
+          setAlreadyVoted(true);
+          return;
+        }
+
+        setStep(2);
+      } catch (err) {
+        setAuthError(formatGoogleAuthError(err, lang));
+      } finally {
+        setVerifyingGoogle(false);
       }
-
-      await signInFirebaseWithGoogleCredential(credential);
-      const votedBefore = await checkUserAlreadyVoted(data.googleSub);
-
-      setGoogleUser({
-        credential,
-        googleSub: data.googleSub,
-        email: data.email,
-        name: data.name || data.email,
-      });
-
-      if (votedBefore) {
-        setAlreadyVoted(true);
-        return;
-      }
-
-      setStep(2);
-    } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Google Sign-In verification failed. Please retry.',
-      );
-    } finally {
-      setVerifyingGoogle(false);
-    }
-  }, []);
+    },
+    [lang],
+  );
 
   useEffect(() => {
-    if (!candidate || step !== 1 || !consentChecked || alreadyVoted || !googleClientId) {
+    if (!candidate || !initialRedirectAuth) return;
+    const tokens = initialRedirectAuth;
+    onConsumeInitialRedirect?.();
+    void verifyServerGoogleSession(tokens);
+  }, [candidate, initialRedirectAuth, onConsumeInitialRedirect, verifyServerGoogleSession]);
+
+  const handleGoogleSignInClick = () => {
+    if (!candidate || !consentChecked || verifyingGoogle) return;
+
+    if (isEmbeddedWebViewUserAgent()) {
+      setAuthError(
+        lang === 'hi'
+          ? 'इन-ऐप ब्राउज़र में Google साइन-इन समर्थित नहीं है। कृपया इस पेज को Chrome या Safari में खोलें।'
+          : 'Google Sign-In cannot run inside an in-app browser. Please open this page in Chrome or Safari.',
+      );
       return;
     }
 
-    let cancelled = false;
-    let attempts = 0;
+    setAuthError(null);
+    setAlreadyVoted(false);
 
-    const tryMountButton = () => {
-      if (cancelled) return;
-      const gsi = window.google?.accounts?.id;
-      const host = gsiContainerRef.current;
+    // Invoke Firebase popup sign-in synchronously inside the click handler so
+    // mobile browsers (iPhone Safari and Android Chrome) retain user activation.
+    const popupPromise = signInWithGooglePopup();
+    setVerifyingGoogle(true);
 
-      if (gsi && host) {
-        setGisUnavailable(false);
-        host.innerHTML = '';
-        gsi.initialize({
-          client_id: googleClientId,
-          auto_select: false,
-          callback: (resp) => {
-            if (resp.credential) {
-              void handleGoogleCredential(resp.credential);
-            } else {
-              setAuthError('Google Sign-In did not return a credential.');
-            }
-          },
-        });
-        const width = Math.min(340, Math.max(240, host.clientWidth || 300));
-        gsi.renderButton(host, {
-          theme: 'outline',
-          size: 'large',
-          width,
-          shape: 'rectangular',
-          text: 'signin_with',
-          locale: lang === 'hi' ? 'hi' : 'en',
-        });
-        return;
-      }
-
-      attempts += 1;
-      if (attempts < 15) {
-        setTimeout(tryMountButton, 250);
-      } else {
-        setGisUnavailable(true);
-      }
-    };
-
-    tryMountButton();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [candidate, step, consentChecked, alreadyVoted, googleClientId, lang, handleGoogleCredential]);
+    void popupPromise
+      .then(async (tokens) => {
+        clearPendingGoogleRedirect();
+        await verifyServerGoogleSession(tokens);
+      })
+      .catch(async (err: unknown) => {
+        const code = getFirebaseErrorCode(err);
+        if (shouldFallbackToRedirect(code) && candidate) {
+          try {
+            savePendingGoogleRedirect(candidate.id);
+            await startGoogleRedirectSignIn();
+            return;
+          } catch (redirectErr) {
+            clearPendingGoogleRedirect();
+            setAuthError(formatGoogleAuthError(redirectErr, lang));
+            setVerifyingGoogle(false);
+            return;
+          }
+        }
+        setAuthError(formatGoogleAuthError(err, lang));
+        setVerifyingGoogle(false);
+      });
+  };
 
   useEffect(() => {
     if (step === 2 && wheelRef.current) {
@@ -261,7 +249,7 @@ export function VoteFlowSheet({
   };
 
   const handleUseDifferentGoogle = async () => {
-    window.google?.accounts?.id?.disableAutoSelect?.();
+    clearPendingGoogleRedirect();
     await signOutFirebaseSession();
     setGoogleUser(null);
     setAlreadyVoted(false);
@@ -294,6 +282,7 @@ export function VoteFlowSheet({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           credential: googleUser.credential,
+          firebaseIdToken: googleUser.firebaseIdToken,
           candidateId: candidate.id,
           age,
           districtSlug: selectedDistrict.slug,
@@ -536,17 +525,39 @@ export function VoteFlowSheet({
                       {t.verifyingGoogle}
                     </div>
                   ) : consentChecked ? (
-                    <div className="space-y-2">
-                      <div
-                        ref={gsiContainerRef}
-                        className="min-h-[48px] flex items-center justify-center"
-                      />
-                      {gisUnavailable && (
-                        <p className="text-xs text-center text-[#54564D]">
-                          Google Sign-In script is loading or blocked by network/browser settings.
-                        </p>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignInClick}
+                      className="min-h-[48px] w-full px-5 rounded-sm bg-[#EFEBE2] hover:bg-[#E9E4D9] text-[#292B25] border border-[#C6BFAE] hover:border-[#292B25] text-sm font-medium inline-flex items-center justify-center gap-3 cursor-pointer transition-colors"
+                    >
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        className="w-5 h-5 shrink-0"
+                      >
+                        <path
+                          fill="#4285F4"
+                          d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.29A7.18 7.18 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95Z"
+                        />
+                      </svg>
+                      <span>
+                        {lang === 'hi'
+                          ? 'Google से जारी रखें'
+                          : 'Continue with Google'}
+                      </span>
+                    </button>
                   ) : (
                     <p className="text-xs text-center text-[#54564D] py-2">
                       {lang === 'hi'

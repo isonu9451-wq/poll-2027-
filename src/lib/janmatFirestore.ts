@@ -1,4 +1,12 @@
-import { GoogleAuthProvider, signInWithCredential, signOut } from 'firebase/auth';
+import {
+  getRedirectResult,
+  GoogleAuthProvider,
+  signInWithCredential,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type UserCredential,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -25,6 +33,7 @@ import {
 import {
   auth,
   db,
+  googleProvider,
   handleFirestoreError,
   OperationType,
 } from './firebase';
@@ -91,6 +100,42 @@ export async function fetchPollSnapshot(): Promise<PollSnapshot> {
     districtStatsBySlug,
     lastUpdated: Date.now(),
   };
+}
+
+export interface GoogleAuthTokens {
+  googleIdToken?: string;
+  firebaseIdToken: string;
+}
+
+async function extractAuthTokens(
+  userCredential: UserCredential,
+): Promise<GoogleAuthTokens> {
+  const oauthCredential = GoogleAuthProvider.credentialFromResult(userCredential);
+  const firebaseIdToken = await userCredential.user.getIdToken();
+  return {
+    googleIdToken: oauthCredential?.idToken ?? undefined,
+    firebaseIdToken,
+  };
+}
+
+/**
+ * Starts Google OAuth sign-in via Firebase Auth's popup flow.
+ * Must be invoked directly inside a user click/tap handler so mobile browsers
+ * (Android Chrome and iPhone Safari) preserve user activation.
+ */
+export async function signInWithGooglePopup(): Promise<GoogleAuthTokens> {
+  const result = await signInWithPopup(auth, googleProvider);
+  return extractAuthTokens(result);
+}
+
+export async function startGoogleRedirectSignIn(): Promise<void> {
+  await signInWithRedirect(auth, googleProvider);
+}
+
+export async function consumeGoogleRedirectResult(): Promise<GoogleAuthTokens | null> {
+  const result = await getRedirectResult(auth);
+  if (!result) return null;
+  return extractAuthTokens(result);
 }
 
 export async function signInFirebaseWithGoogleCredential(
